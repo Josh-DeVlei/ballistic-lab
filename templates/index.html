@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BallisticLab — Internal Ballistics Simulator</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<nav class="navbar navbar-dark px-3 py-2">
+  <span class="navbar-brand mb-0">
+    <span class="brand-icon">⊕</span> BallisticLab
+  </span>
+  <span class="text-muted small">Internal Ballistics Simulator</span>
+</nav>
+
+<div class="container-fluid px-3 pt-3">
+  <div class="row g-3">
+
+    <!-- ── LEFT PANEL: Inputs ─────────────────────────────────────────────── -->
+    <div class="col-lg-3 col-md-4">
+      <div class="card panel-card">
+        <div class="card-body">
+
+          <!-- SAVED LOADS -->
+          <h6 class="section-header">SAVED LOADS</h6>
+          <select id="saved-loads-select" class="form-select mb-2" onchange="onLoadSelect()">
+            <option value="">— Select saved load —</option>
+          </select>
+          <div class="d-flex gap-2 mb-1">
+            <button class="btn btn-save-load flex-grow-1" onclick="saveCurrentLoad()">
+              💾&nbsp; Save Current Load
+            </button>
+            <button id="btn-delete-load" class="btn btn-delete-load" onclick="deleteCurrentLoad()"
+                    style="display:none" title="Delete saved load">🗑</button>
+          </div>
+
+          <hr class="divider">
+          <!-- CARTRIDGE -->
+          <h6 class="section-header">CARTRIDGE</h6>
+          <select id="cartridge" class="form-select mb-3" onchange="onCartridgeChange()">
+            {% for c in cartridges %}
+            <option value="{{ c.id }}"
+              data-bore="{{ c.bore_diameter }}"
+              data-saami="{{ c.max_pressure }}"
+              data-coal="{{ c.nominal_coal }}"
+              data-capacity="{{ c.case_capacity }}"
+              {% if c.id == '308win' %}selected{% endif %}>
+              {{ c.name }}
+            </option>
+            {% endfor %}
+          </select>
+
+          <label class="form-label label-sm">Case Water Capacity (grains)</label>
+          <input type="number" id="case_capacity_gr" class="form-control mb-1"
+                 value="56.0" min="5" max="200" step="0.1">
+          <div class="small text-muted mb-3" style="font-size:0.67rem">
+            Weigh case empty → fill with water to case mouth → weigh again.
+            Enter the difference in grains on your powder scale.
+          </div>
+
+          <!-- BULLET -->
+          <hr class="divider">
+          <h6 class="section-header">BULLET</h6>
+
+          <label class="form-label label-sm">Manufacturer</label>
+          <select id="bullet_mfg" class="form-select mb-2" onchange="onBulletMfgChange()">
+            <option value="">— Select manufacturer —</option>
+          </select>
+
+          <label class="form-label label-sm">Series</label>
+          <select id="bullet_series" class="form-select mb-2" onchange="onBulletSeriesChange()">
+            <option value="">— Select series —</option>
+          </select>
+
+          <label class="form-label label-sm">Bullet</label>
+          <select id="bullet_select" class="form-select mb-2" onchange="onBulletSelect()">
+            <option value="">— Select bullet —</option>
+          </select>
+
+          <!-- BC info row -->
+          <div id="bc-row" class="bc-info mb-2 d-none">
+            <span class="bc-chip" id="bc-type-badge">—</span>
+            <span class="bc-item">G1 BC: <strong id="bc-g1">—</strong></span>
+            <span class="bc-item">G7 BC: <strong id="bc-g7">—</strong></span>
+          </div>
+
+          <!-- Manual weight override -->
+          <label class="form-label label-sm">Weight (gr) — edit to override</label>
+          <input type="number" id="bullet_weight" class="form-control mb-3"
+                 value="168" min="30" max="800" step="1">
+
+          <!-- POWDER -->
+          <hr class="divider">
+          <h6 class="section-header">POWDER</h6>
+          <select id="powder" class="form-select mb-2" onchange="onPowderChange()">
+            {% for p in powders %}
+            <option value="{{ p.id }}" {% if p.id == 'varget' %}selected{% endif %}>
+              {{ p.mfg }} — {{ p.name }}
+            </option>
+            {% endfor %}
+          </select>
+
+          <label class="form-label label-sm">Charge Weight (gr)</label>
+          <input type="number" id="charge_weight" class="form-control mb-3"
+                 value="42.0" min="1" max="250" step="0.1">
+
+          <!-- FIREARM -->
+          <hr class="divider">
+          <h6 class="section-header">FIREARM</h6>
+          <label class="form-label label-sm">Barrel Length (inches)</label>
+          <input type="number" id="barrel_length" class="form-control mb-2"
+                 value="24" min="6" max="40" step="0.5">
+
+          <label class="form-label label-sm">Barrel Twist Rate (1:X inches)</label>
+          <div class="d-flex gap-2 align-items-center mb-3">
+            <span class="text-muted small" style="white-space:nowrap">1 :</span>
+            <input type="number" id="twist_rate_in" class="form-control"
+                   placeholder="e.g. 10" min="6" max="20" step="0.25">
+          </div>
+
+          <label class="form-label label-sm">Loaded COAL (inches)</label>
+          <input type="number" id="coal" class="form-control mb-2"
+                 value="2.800" min="1.0" max="5.0" step="0.001"
+                 oninput="updateJumpDisplay()">
+
+          <label class="form-label label-sm">Rifle Max OAL — jam/touch (inches)</label>
+          <div class="d-flex gap-2 align-items-center mb-2">
+            <input type="number" id="rifle_max_oal" class="form-control"
+                   placeholder="e.g. 2.850" min="1.0" max="5.5" step="0.001"
+                   oninput="updateJumpDisplay()">
+            <span id="jump-display" class="jump-chip text-muted" style="white-space:nowrap">—</span>
+          </div>
+          <div class="small text-muted mb-3" style="font-size:0.67rem">
+            Leave Max OAL blank to skip jump calculation.
+          </div>
+
+          <button class="btn btn-simulate w-100" onclick="runSimulation()">
+            ▶&nbsp; SIMULATE
+          </button>
+
+          <!-- CONDITIONS -->
+          <hr class="divider">
+          <h6 class="section-header">CONDITIONS</h6>
+          <label class="form-label label-sm">Temperature</label>
+          <div class="d-flex gap-2 align-items-center mb-1">
+            <input type="number" id="temperature_f" class="form-control"
+                   value="70" min="-40" max="140" step="1" style="max-width:80px">
+            <span class="text-muted small">°F</span>
+            <input type="number" id="temperature_c" class="form-control"
+                   value="21" min="-40" max="60" step="1" style="max-width:80px"
+                   oninput="onTempCChange()">
+            <span class="text-muted small">°C</span>
+          </div>
+          <div class="small text-muted mb-2" style="font-size:0.67rem">
+            Temperature shifts powder burn rate (±1–3 fps/°F depending on powder).
+            Altitude does not meaningfully affect barrel pressure.
+          </div>
+
+          <!-- CALIBRATION / CHRONOGRAPH -->
+          <hr class="divider">
+          <h6 class="section-header">CALIBRATE TO YOUR RIFLE</h6>
+
+          <!-- Calibration status badge -->
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span id="cal-badge" class="cal-badge">Not calibrated</span>
+            <button id="cal-reset-btn" class="btn btn-sm btn-cal-reset" onclick="resetCalibration()" style="display:none">✕ Reset</button>
+          </div>
+
+          <label class="form-label label-sm">Measured Velocity (fps)</label>
+          <div class="d-flex gap-2 mb-1">
+            <input type="number" id="measured_velocity" class="form-control"
+                   placeholder="e.g. 2648" min="200" max="6000" step="1"
+                   oninput="onMeasuredVelocityInput()">
+            <button class="btn btn-chrono" onclick="applyChronoVelocity()" title="Apply now">↻</button>
+          </div>
+          <button class="btn btn-lock-cal w-100 mb-1" onclick="lockCalibration()">
+            🔒 Lock Calibration
+          </button>
+          <div class="small text-muted mb-2" style="font-size:0.67rem">
+            After simulating, enter your chrono reading and lock calibration.
+            All future simulations will show your rifle's predicted velocity.
+          </div>
+
+          <label class="form-label label-sm">Velocity SD (fps) — from chrono string</label>
+          <div class="d-flex gap-2 mb-1">
+            <input type="number" id="velocity_sd" class="form-control"
+                   placeholder="e.g. 8" min="0" max="200" step="0.1">
+            <select id="analysis_range_m" class="form-select" style="max-width:100px">
+              <option value="100">100 m</option>
+              <option value="200">200 m</option>
+              <option value="300">300 m</option>
+              <option value="500">500 m</option>
+              <option value="1000">1000 m</option>
+            </select>
+          </div>
+          <div class="small text-muted mb-2" style="font-size:0.67rem">
+            SD and range are used to estimate vertical spread from velocity variation.
+          </div>
+
+          <div id="error-msg" class="alert alert-danger mt-2 py-2 small d-none"></div>
+
+          <div class="disclaimer mt-3">
+            ⚠ ESTIMATES ONLY. Always consult published reloading manuals.
+            Work up incrementally. Never exceed SAAMI max pressure.
+          </div>
+        </div>
+      </div>
+    </div><!-- /left panel -->
+
+    <!-- ── RIGHT PANEL: Results ───────────────────────────────────────────── -->
+    <div class="col-lg-9 col-md-8">
+
+      <!-- Stat cards -->
+      <div class="row g-2 mb-2">
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">MUZZLE VEL.</div>
+            <div class="stat-value" id="stat-mv">—</div>
+            <div class="stat-unit">fps</div>
+            <div class="stat-sim-raw" id="stat-mv-raw"></div>
+          </div>
+        </div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">MUZZLE VEL.</div>
+            <div class="stat-value" id="stat-mv-ms">—</div>
+            <div class="stat-unit">m/s</div>
+            <div class="stat-sim-raw" id="stat-mv-ms-raw"></div>
+          </div>
+        </div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">MUZZLE ENERGY</div>
+            <div class="stat-value" id="stat-me">—</div>
+            <div class="stat-unit">ft-lbs</div>
+            <div class="stat-sim-raw" id="stat-me-raw"></div>
+          </div>
+        </div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card" id="pres-card">
+            <div class="stat-label">PEAK PRESSURE</div>
+            <div class="stat-value" id="stat-pmax">—</div>
+            <div class="stat-unit">PSI</div>
+            <div class="stat-sim-raw" id="stat-pmax-raw"></div>
+          </div>
+        </div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card" id="pct-card">
+            <div class="stat-label">% OF SAAMI MAX</div>
+            <div class="stat-value" id="stat-pct">—</div>
+            <div class="stat-unit">%</div>
+            <div class="stat-sim-raw" id="stat-pct-raw"></div>
+          </div>
+        </div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">PWD BURNED</div>
+            <div class="stat-value" id="stat-burn">—</div>
+            <div class="stat-unit">%</div>
+          </div>
+        </div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">CASE FILL</div>
+            <div class="stat-value" id="stat-fill">—</div>
+            <div class="stat-unit">%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pressure bar -->
+      <div class="mb-2 px-1" id="pbar-wrap" style="display:none">
+        <div class="d-flex justify-content-between small text-muted mb-1">
+          <span>0 PSI</span>
+          <span id="pbar-label">SAAMI max: —</span>
+        </div>
+        <div class="progress pressure-bar-track" style="height:16px">
+          <div id="pressure-bar" class="progress-bar" role="progressbar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="row g-2">
+        <div class="col-12 col-xl-6">
+          <div class="card panel-card">
+            <div class="card-body p-2">
+              <div class="chart-title">Pressure vs. Bullet Position</div>
+              <canvas id="chartPressure"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="card panel-card">
+            <div class="card-body p-2">
+              <div class="chart-title">Velocity vs. Bullet Position</div>
+              <canvas id="chartVelocity"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Node analysis panel -->
+      <div class="row g-2 mt-1" id="node-panel" style="display:none">
+        <div class="col-12">
+          <div class="card panel-card">
+            <div class="card-body p-3">
+
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="chart-title mb-0">BARREL TIME NODE ANALYSIS</span>
+                <span id="node-status-badge" class="node-badge">—</span>
+              </div>
+
+              <!-- Current barrel time summary -->
+              <div class="d-flex flex-wrap gap-4 mb-3" style="font-size:0.82rem">
+                <span style="color:var(--text)">Barrel time:
+                  <strong id="n-bt" style="color:var(--accent2)">—</strong> ms
+                </span>
+                <span style="color:var(--text)">Nearest node:
+                  <strong id="n-nearest" style="color:var(--accent2)">—</strong>
+                </span>
+                <span style="color:var(--text)">Distance:
+                  <strong id="n-delta" style="color:var(--accent2)">—</strong> ms
+                </span>
+                <span id="n-chrono-row" style="display:none; color:var(--text)">Chrono-adjusted:
+                  <strong id="n-adjusted-bt" style="color:var(--accent2)">—</strong> ms
+                </span>
+              </div>
+
+              <!-- Node timeline -->
+              <div class="node-timeline-wrap">
+                <div class="node-timeline" id="node-timeline"></div>
+                <div class="node-labels" id="node-labels"></div>
+              </div>
+
+              <div class="mt-2" style="font-size:0.75rem; color:var(--text)">
+                Nodes derived from barrel resonance method (barrel length = <span id="n-brl">—</span>").
+                Tune charge weight so barrel time falls on a node for best accuracy.
+                Green = on node (±0.025 ms) · Yellow = close (±0.060 ms) · Red = off node.
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Precision diagnostics panel -->
+      <div class="row g-2 mt-1" id="precision-panel" style="display:none">
+        <div class="col-12">
+          <div class="card panel-card">
+            <div class="card-body p-3">
+
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="chart-title mb-0">PRECISION DIAGNOSTICS</span>
+                <span id="prec-sg-badge" class="node-badge">—</span>
+              </div>
+
+              <div class="d-flex flex-wrap gap-4 mb-2" style="font-size:0.82rem">
+                <span style="color:var(--text)">Stability (Sg):
+                  <strong id="prec-sg" style="color:var(--accent2)">—</strong>
+                </span>
+                <span style="color:var(--text)">Node window:
+                  <strong id="prec-node-win" style="color:var(--accent2)">—</strong> fps
+                </span>
+                <span id="prec-es-row" style="display:none; color:var(--text)">ES vert. spread:
+                  <strong id="prec-es-mm" style="color:var(--accent2)">—</strong> mm
+                  (<strong id="prec-es-moa" style="color:var(--accent2)">—</strong> MOA)
+                  at <span id="prec-range-lbl">—</span>
+                </span>
+              </div>
+
+              <div class="mt-1" style="font-size:0.75rem; color:var(--text)">
+                Sg (Miller formula) uses estimated bullet length — enter twist rate for stability check.
+                Node window = ±fps of ES that keeps barrel time within ±0.025 ms of node.
+                Green Sg ≥ 1.5 · Yellow 1.0–1.5 · Red &lt; 1.0.
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secondary stats -->
+      <div class="row g-2 mt-1" id="secondary-stats" style="display:none">
+        <div class="col-12">
+          <div class="card panel-card">
+            <div class="card-body py-2 d-flex flex-wrap gap-4" style="font-size:0.82rem; color:var(--text)">
+              <span>Barrel time: <strong id="s-bt" style="color:var(--accent2)">—</strong> ms</span>
+              <span>Peak: <strong id="s-mpa" style="color:var(--accent2)">—</strong> MPa</span>
+              <span>Muzzle pressure: <strong id="s-mp" style="color:var(--accent2)">—</strong> PSI</span>
+              <span>SAAMI max: <strong id="s-saami" style="color:var(--accent2)">—</strong> PSI</span>
+              <span>COAL: <strong id="s-coal" style="color:var(--accent2)">—</strong>"</span>
+              <span>Jump: <strong id="s-jump" style="color:var(--accent2)">—</strong> thou</span>
+              <span>Case cap (nominal): <strong id="s-cap-nom" style="color:var(--accent2)">—</strong> gr H₂O</span>
+              <span>Case cap (effective): <strong id="s-cap" style="color:var(--accent2)">—</strong> gr H₂O</span>
+              <span>Temp: <strong id="s-temp" style="color:var(--accent2)">—</strong> °F</span>
+              <span>Sim MV: <strong id="s-sim-mv" style="color:var(--accent2)">—</strong> fps</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Load Development panel -->
+      <div class="row g-2 mt-1">
+        <div class="col-12">
+          <div class="card panel-card">
+            <div class="card-body p-3">
+
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="chart-title mb-0">LOAD DEVELOPMENT — CHARGE WEIGHT SWEEP</span>
+                <button class="btn btn-sm btn-chrono" onclick="autoFillSweepRange()" title="Set range around current charge weight">⟳ Auto-range</button>
+              </div>
+
+              <div class="d-flex flex-wrap gap-2 align-items-end mb-2">
+                <div>
+                  <div class="label-sm">Start (gr)</div>
+                  <input type="number" id="sweep-start" class="form-control w-num"
+                         value="39.0" min="1" max="250" step="0.1">
+                </div>
+                <div>
+                  <div class="label-sm">End (gr)</div>
+                  <input type="number" id="sweep-end" class="form-control w-num"
+                         value="45.0" min="1" max="250" step="0.1">
+                </div>
+                <div>
+                  <div class="label-sm">Step</div>
+                  <select id="sweep-step" class="form-select" style="width:85px">
+                    <option value="0.1">0.1 gr</option>
+                    <option value="0.2" selected>0.2 gr</option>
+                    <option value="0.5">0.5 gr</option>
+                    <option value="1.0">1.0 gr</option>
+                  </select>
+                </div>
+                <button class="btn btn-simulate" style="padding:8px 18px;letter-spacing:1px"
+                        onclick="runLadder()">▶ LADDER</button>
+                <span id="ladder-status"
+                      style="font-size:0.74rem;color:var(--muted);align-self:center"></span>
+              </div>
+
+              <!-- Charts appear after first run -->
+              <div id="ladder-charts" style="display:none">
+                <div class="row g-2">
+                  <div class="col-12 col-xl-4">
+                    <div class="chart-title">Muzzle Velocity (fps)</div>
+                    <canvas id="chartSweepMV" style="max-height:160px"></canvas>
+                  </div>
+                  <div class="col-12 col-xl-4">
+                    <div class="chart-title">Peak Pressure (PSI)</div>
+                    <canvas id="chartSweepPsi" style="max-height:160px"></canvas>
+                  </div>
+                  <div class="col-12 col-xl-4">
+                    <div class="chart-title">Barrel Time (ms)</div>
+                    <canvas id="chartSweepBT" style="max-height:160px"></canvas>
+                  </div>
+                </div>
+                <div id="ladder-ocw" class="mt-2" style="font-size:0.78rem"></div>
+              </div>
+
+              <!-- Real measured data overlay -->
+              <hr class="divider mt-3">
+              <div class="mb-2" style="font-size:0.72rem;font-weight:700;letter-spacing:1.2px;color:var(--muted);text-transform:uppercase">
+                Overlay Measured Chrono Data
+              </div>
+              <div class="d-flex gap-2 align-items-start mb-2">
+                <textarea id="real-data-input" class="form-control" rows="5"
+                  placeholder="Paste charge + fps (one pair per line):&#10;53.0  2892&#10;53.5  2898&#10;54.0  2919"
+                  style="font-family:monospace;font-size:0.8rem;resize:vertical"></textarea>
+                <button class="btn btn-simulate" style="padding:8px 14px;white-space:nowrap;letter-spacing:1px"
+                        onclick="plotRealData()">▶ PLOT</button>
+              </div>
+
+              <div id="real-data-result" style="display:none">
+                <div class="row g-2">
+                  <div class="col-12 col-xl-8">
+                    <div class="chart-title">Measured Muzzle Velocity (fps)</div>
+                    <canvas id="chartRealMV" style="max-height:170px"></canvas>
+                  </div>
+                  <div class="col-12 col-xl-4">
+                    <div id="real-data-table"></div>
+                  </div>
+                </div>
+
+                <!-- Real barrel-time node timeline -->
+                <div id="real-node-timeline-wrap" style="display:none;margin-top:14px">
+                  <div class="section-header mb-1" style="margin-top:0">REAL BARREL TIME — NODE POSITIONS</div>
+                  <!-- Node number labels (above bar) -->
+                  <div id="real-node-num-labels"
+                       style="position:relative;height:14px;margin-bottom:3px"></div>
+                  <!-- Timeline bar -->
+                  <div class="node-timeline" id="real-node-timeline" style="height:32px"></div>
+                  <!-- Charge weight labels (below bar) -->
+                  <div id="real-node-charge-labels"
+                       style="position:relative;height:20px;margin-top:3px"></div>
+                  <div class="mt-1" style="font-size:0.7rem;color:var(--text)">
+                    Each line = one charge weight's real barrel time (back-calculated from measured fps).
+                    <span style="color:var(--safe)">Green</span> = on node (±0.025 ms) ·
+                    <span style="color:var(--caution)">Yellow</span> = close ·
+                    <span style="color:var(--danger)">Red</span> = off node
+                  </div>
+                </div>
+
+                <div id="real-ocw-result" class="mt-2" style="font-size:0.78rem"></div>
+              </div>
+
+              <div class="mt-3" style="font-size:0.75rem; color:var(--text)">
+                Simulates each charge step across the range.
+                <span style="color:var(--safe)">Green</span> = OCW plateau (&lt;25 fps variation over ≥0.35 gr).
+                Dashed lines on pressure = 65k / 68k / 72k PSI pressure signs.
+                Blue dashed lines on barrel time = harmonic nodes — aim for charge weight where barrel time lands on a node.
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /right panel -->
+  </div>
+</div>
+
+<!-- Bullet data from server (JSON island) -->
+<script>
+  window.BULLET_MFG_LIST = {{ bullet_mfgs | tojson }};
+</script>
+<script src="/static/app.js"></script>
+</body>
+</html>

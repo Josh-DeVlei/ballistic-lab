@@ -1,0 +1,422 @@
+/* ── Base ──────────────────────────────────────────────────────────────────── */
+:root {
+  --bg:        #0d0f14;
+  --bg2:       #151820;
+  --bg3:       #1c2030;
+  --border:    #2a2f3d;
+  --accent:    #e85d04;
+  --accent2:   #3a86ff;
+  --text:      #e0e4f0;
+  --muted:     #6b7280;
+  --safe:      #22c55e;
+  --caution:   #f59e0b;
+  --warning:   #f97316;
+  --danger:    #ef4444;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.875rem;
+  min-height: 100vh;
+}
+
+/* ── Navbar ──────────────────────────────────────────────────────────────── */
+.navbar {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand-icon {
+  color: var(--accent);
+  font-size: 1.2rem;
+  margin-right: 6px;
+}
+
+.navbar-brand {
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text) !important;
+}
+
+/* ── Cards ───────────────────────────────────────────────────────────────── */
+.panel-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* ── Form controls ───────────────────────────────────────────────────────── */
+.form-select,
+.form-control {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.form-select:focus,
+.form-control:focus {
+  background: var(--bg3);
+  border-color: var(--accent);
+  color: var(--text);
+  box-shadow: 0 0 0 2px rgba(232,93,4,0.25);
+}
+
+.form-select option {
+  background: var(--bg3);
+}
+
+.w-num { width: 80px; min-width: 80px; }
+
+.label-sm {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.section-header {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.divider {
+  border-color: var(--border);
+  margin: 12px 0;
+}
+
+/* ── Simulate button ─────────────────────────────────────────────────────── */
+.btn-simulate {
+  background: var(--accent);
+  border: none;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 2px;
+  font-size: 0.82rem;
+  padding: 10px;
+  border-radius: 6px;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.btn-simulate:hover {
+  background: #ff6a1a;
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.btn-simulate:active {
+  transform: translateY(0);
+}
+
+/* ── Stat cards ──────────────────────────────────────────────────────────── */
+.stat-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 10px;
+  text-align: center;
+}
+
+.stat-label {
+  font-size: 0.62rem;
+  letter-spacing: 1px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.stat-unit {
+  font-size: 0.65rem;
+  color: var(--muted);
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+
+/* Safety colour states on stat cards */
+.stat-card.safe   .stat-value { color: var(--safe);    }
+.stat-card.caution .stat-value { color: var(--caution); }
+.stat-card.warning .stat-value { color: var(--warning); }
+.stat-card.danger  .stat-value { color: var(--danger);  }
+
+/* ── Pressure bar ────────────────────────────────────────────────────────── */
+.pressure-bar-track {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+#pressure-bar.safe    { background: var(--safe);    }
+#pressure-bar.caution { background: var(--caution); }
+#pressure-bar.warning { background: var(--warning); }
+#pressure-bar.danger  { background: var(--danger);  }
+
+/* ── Charts ──────────────────────────────────────────────────────────────── */
+.chart-title {
+  font-size: 0.68rem;
+  letter-spacing: 1px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+canvas {
+  max-height: 220px;
+}
+
+/* ── Disclaimer ──────────────────────────────────────────────────────────── */
+.disclaimer {
+  font-size: 0.68rem;
+  color: var(--muted);
+  line-height: 1.4;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+/* ── Chrono button ───────────────────────────────────────────────────────── */
+.btn-chrono {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  font-size: 1rem;
+  padding: 4px 10px;
+  border-radius: 5px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.btn-chrono:hover { background: var(--border); color: var(--accent); }
+
+/* ── Node analysis ───────────────────────────────────────────────────────── */
+.node-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: var(--border);
+  color: var(--muted);
+}
+.node-badge.on-node  { background: rgba(34,197,94,0.2);  color: var(--safe);    }
+.node-badge.close    { background: rgba(245,158,11,0.2); color: var(--caution); }
+.node-badge.off-node { background: rgba(239,68,68,0.2);  color: var(--danger);  }
+
+/* Timeline container */
+.node-timeline-wrap {
+  position: relative;
+  padding-bottom: 22px;
+}
+
+.node-timeline {
+  position: relative;
+  height: 28px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: visible;
+}
+
+/* Filled track up to current barrel time */
+.node-track-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  background: rgba(58,134,255,0.12);
+  border-radius: 4px 0 0 4px;
+  pointer-events: none;
+}
+
+/* Each node marker */
+.node-marker {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  cursor: default;
+}
+.node-marker-line {
+  position: absolute;
+  top: 3px; bottom: 3px;
+  width: 2px;
+  background: var(--border);
+  border-radius: 1px;
+}
+.node-marker.nearest .node-marker-line { background: var(--safe);    width: 3px; }
+.node-marker.close   .node-marker-line { background: var(--caution); }
+.node-marker.off     .node-marker-line { background: var(--border);  }
+
+/* Current barrel time cursor */
+.node-cursor {
+  position: absolute;
+  top: -4px; bottom: -4px;
+  width: 3px;
+  background: var(--accent2);
+  border-radius: 2px;
+  transform: translateX(-50%);
+  z-index: 10;
+  box-shadow: 0 0 6px rgba(58,134,255,0.5);
+}
+
+/* Chrono cursor (if measured velocity applied) */
+.node-cursor-chrono {
+  position: absolute;
+  top: -4px; bottom: -4px;
+  width: 3px;
+  background: #f59e0b;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  z-index: 9;
+  box-shadow: 0 0 6px rgba(245,158,11,0.5);
+}
+
+/* Node number labels */
+.node-labels {
+  position: absolute;
+  bottom: 0;
+  left: 0; right: 0;
+  height: 18px;
+}
+.node-label {
+  position: absolute;
+  font-size: 0.6rem;
+  color: var(--muted);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.node-label.nearest { color: var(--safe); font-weight: 700; }
+
+/* ── Calibration badge ───────────────────────────────────────────────────── */
+.cal-badge {
+  font-size: 0.67rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  flex: 1;
+}
+.cal-badge.active {
+  background: rgba(34,197,94,0.12);
+  border-color: rgba(34,197,94,0.35);
+  color: var(--safe);
+}
+
+.btn-lock-cal {
+  background: var(--bg3);
+  border: 1px solid var(--accent2);
+  color: var(--accent2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  transition: background 0.15s;
+}
+.btn-lock-cal:hover { background: rgba(58,134,255,0.15); color: var(--accent2); }
+
+.btn-cal-reset {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.7rem;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+.btn-cal-reset:hover { border-color: var(--danger); color: var(--danger); }
+
+/* Raw sim value shown below calibrated number */
+.stat-sim-raw {
+  font-size: 0.62rem;
+  color: var(--muted);
+  margin-top: 2px;
+  min-height: 12px;
+}
+
+/* ── Jump-to-lands chip ──────────────────────────────────────────────────── */
+.jump-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  min-width: 62px;
+  text-align: center;
+}
+.jump-chip.jump-close { background: rgba(34,197,94,0.15);  color: var(--safe);    border-color: rgba(34,197,94,0.3); }
+.jump-chip.jump-mid   { background: rgba(245,158,11,0.15); color: var(--caution); border-color: rgba(245,158,11,0.3); }
+.jump-chip.jump-far   { background: rgba(239,68,68,0.15);  color: var(--danger);  border-color: rgba(239,68,68,0.3); }
+
+/* ── BC info row ─────────────────────────────────────────────────────────── */
+.bc-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+
+.bc-chip {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--border);
+  color: var(--muted);
+}
+
+.bc-chip.type-match   { background: rgba(58,134,255,0.2); color: #3a86ff; }
+.bc-chip.type-hunting { background: rgba(232,93,4,0.2);   color: #e85d04; }
+.bc-chip.type-varmint { background: rgba(34,197,94,0.2);  color: #22c55e; }
+
+.bc-item strong { color: var(--text); }
+
+/* ── Saved loads ─────────────────────────────────────────────────────────── */
+.btn-save-load {
+  background: var(--bg3);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  transition: background 0.15s;
+}
+.btn-save-load:hover { background: rgba(232,93,4,0.15); color: var(--accent); }
+
+.btn-delete-load {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 6px 10px;
+  border-radius: 5px;
+  transition: border-color 0.15s, color 0.15s;
+}
+.btn-delete-load:hover { border-color: var(--danger); color: var(--danger); }
+
+/* ── Scrollbar ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
