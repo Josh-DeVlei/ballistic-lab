@@ -214,47 +214,62 @@
     <!-- ── RIGHT PANEL: Results ───────────────────────────────────────────── -->
     <div class="col-lg-9 col-md-8">
 
-      <!-- Stat bar (sticky one-row) -->
-      <div class="stat-bar" id="stat-bar">
-        <div class="stat-card">
-          <div class="stat-label">MUZZLE VEL.</div>
-          <div class="stat-value" id="stat-mv">—</div>
-          <div class="stat-unit">fps</div>
-          <div class="stat-sim-raw" id="stat-mv-raw"></div>
+      <!-- Stat cards -->
+      <div class="row g-2 mb-2">
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">MUZZLE VEL.</div>
+            <div class="stat-value" id="stat-mv">—</div>
+            <div class="stat-unit">fps</div>
+            <div class="stat-sim-raw" id="stat-mv-raw"></div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">MUZZLE VEL.</div>
-          <div class="stat-value" id="stat-mv-ms">—</div>
-          <div class="stat-unit">m/s</div>
-          <div class="stat-sim-raw" id="stat-mv-ms-raw"></div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">MUZZLE VEL.</div>
+            <div class="stat-value" id="stat-mv-ms">—</div>
+            <div class="stat-unit">m/s</div>
+            <div class="stat-sim-raw" id="stat-mv-ms-raw"></div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">MUZZLE ENERGY</div>
-          <div class="stat-value" id="stat-me">—</div>
-          <div class="stat-unit">ft-lbs</div>
-          <div class="stat-sim-raw" id="stat-me-raw"></div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">MUZZLE ENERGY</div>
+            <div class="stat-value" id="stat-me">—</div>
+            <div class="stat-unit">ft-lbs</div>
+            <div class="stat-sim-raw" id="stat-me-raw"></div>
+          </div>
         </div>
-        <div class="stat-card" id="pres-card">
-          <div class="stat-label">PEAK PRESSURE</div>
-          <div class="stat-value" id="stat-pmax">—</div>
-          <div class="stat-unit">PSI</div>
-          <div class="stat-sim-raw" id="stat-pmax-raw"></div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card" id="pres-card">
+            <div class="stat-label">PEAK PRESSURE</div>
+            <div class="stat-value" id="stat-pmax">—</div>
+            <div class="stat-unit">PSI</div>
+            <div class="stat-sim-raw" id="stat-pmax-raw"></div>
+          </div>
         </div>
-        <div class="stat-card" id="pct-card">
-          <div class="stat-label">% OF SAAMI MAX</div>
-          <div class="stat-value" id="stat-pct">—</div>
-          <div class="stat-unit">%</div>
-          <div class="stat-sim-raw" id="stat-pct-raw"></div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card" id="pct-card">
+            <div class="stat-label">% OF SAAMI MAX</div>
+            <div class="stat-value" id="stat-pct">—</div>
+            <div class="stat-unit">%</div>
+            <div class="stat-sim-raw" id="stat-pct-raw"></div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">PWD BURNED</div>
-          <div class="stat-value" id="stat-burn">—</div>
-          <div class="stat-unit">%</div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">PWD BURNED</div>
+            <div class="stat-value" id="stat-burn">—</div>
+            <div class="stat-unit">%</div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">CASE FILL</div>
-          <div class="stat-value" id="stat-fill">—</div>
-          <div class="stat-unit">%</div>
+        <div class="col-6 col-sm-4 col-xl-2">
+          <div class="stat-card">
+            <div class="stat-label">CASE FILL</div>
+            <div class="stat-value" id="stat-fill">—</div>
+            <div class="stat-unit">%</div>
+          </div>
+        </div>
       </div>
 
       <!-- Pressure bar -->
