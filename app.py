@@ -1,7 +1,14 @@
 from flask import Flask, render_template, request, jsonify
 import math
+import os
+import sys
 
-app = Flask(__name__)
+# When bundled by PyInstaller, data files live under sys._MEIPASS
+_ROOT = sys._MEIPASS if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
+
+app = Flask(__name__,
+            template_folder=os.path.join(_ROOT, 'templates'),
+            static_folder=os.path.join(_ROOT, 'static'))
 
 # ── Physical constants ──────────────────────────────────────────────────────
 GAMMA          = 1.28
