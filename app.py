@@ -465,6 +465,68 @@ BULLETS = [
     {"id":"pg_bm_400_416",  "mfg":"Peregrine","series":"BushMaster",  "cal":0.416,"wt":400, "bc_g1":0.340,"bc_g7":0.171,"type":"hunting"},
 ]
 
+# ── Ogive map ───────────────────────────────────────────────────────────────
+# ogive_type       : "tangent" | "secant" | "hybrid"
+# jump_sensitivity : "low" | "medium" | "high"
+#
+# Tangent  — smooth ogive tangent to bearing surface. Moderately sensitive.
+#            Typical sweet spot: 20–40 thou.
+# Secant   — steeper ogive intersecting bore axis. More aerodynamic but picky.
+#            Medium (standard hunting/match): 15–30 thou.
+#            High (VLD/pure secant): 10–20 thou — needs to be very close to lands.
+# Hybrid   — tangent near base, secant toward tip. Deliberately insensitive.
+#            Tolerates 30–80 thou with minimal accuracy change.
+#
+OGIVE_MAP = {
+    # ── Hornady ──────────────────────────────────────────────────────────────
+    "ELD-M":        ("secant",  "medium"),  # AMP secant, forgiving for a secant
+    "ELD-X":        ("secant",  "medium"),  # same profile, hunting version
+    "SST":          ("secant",  "medium"),  # polymer-tip secant
+    "V-MAX":        ("secant",  "medium"),  # polymer-tip varmint secant
+    "BTHP Match":   ("tangent", "medium"),  # classic hollow-point boat-tail tangent
+    "GMX":          ("tangent", "medium"),  # monolithic copper, tangent nose
+    "InterLock":    ("tangent", "medium"),  # traditional cup-and-core SP/BTSP
+    "InterBond":    ("secant",  "medium"),  # bonded, secant ogive
+    "DGX Bonded":   ("tangent", "low"),     # large-bore dangerous game, rounded nose
+    "DGS":          ("tangent", "low"),     # solid FMJ, round/flat nose — insensitive
+    "FMJ":          ("tangent", "medium"),  # standard FMJ boat-tail
+    # ── Sierra ───────────────────────────────────────────────────────────────
+    "MatchKing":    ("tangent", "medium"),  # classic HPBT tangent — slightly forgiving
+    "Tipped MK":    ("secant",  "medium"),  # tipped version adds secant section
+    "GameKing":     ("tangent", "medium"),  # hunting HPBT/SBT tangent
+    "BlitzKing":    ("secant",  "medium"),  # polymer-tip varmint secant
+    "ProHunter":    ("tangent", "medium"),  # classic SP tangent
+    # ── Berger ───────────────────────────────────────────────────────────────
+    "Hybrid Target":("hybrid",  "low"),     # explicitly engineered for jump tolerance
+    "VLD Hunting":  ("secant",  "high"),    # pure VLD secant — very sensitive to jump
+    # ── Nosler ───────────────────────────────────────────────────────────────
+    "AccuBond":     ("tangent", "medium"),  # polymer-tip bonded tangent
+    "AccuBond LR":  ("secant",  "medium"),  # longer, more secant profile for LR
+    "Partition":    ("tangent", "medium"),  # classic dual-core tangent
+    "Ballistic Tip":("tangent", "low"),     # specifically designed factory-chamber friendly
+    "RDF":          ("hybrid",  "low"),     # compound ogive, very low sensitivity
+    "Custom Comp.": ("tangent", "medium"),  # HPBT match tangent
+    # ── Barnes ───────────────────────────────────────────────────────────────
+    "TSX":          ("tangent", "medium"),  # solid copper, tangent nose
+    "TTSX":         ("tangent", "medium"),  # tipped TSX, tangent base
+    "LRX":          ("secant",  "medium"),  # long-range X with more secant profile
+    # ── Speer ────────────────────────────────────────────────────────────────
+    "Hot-Cor":      ("tangent", "medium"),  # classic bonded-core SP tangent
+    "Grand Slam":   ("tangent", "medium"),  # bonded SP tangent
+    "Gold Dot":     ("tangent", "medium"),  # bonded hollow-point tangent
+    # ── Woodleigh ────────────────────────────────────────────────────────────
+    "Weldcore PP":  ("tangent", "low"),     # protected point, traditional tangent
+    "Hydro Solid":  ("tangent", "low"),     # solid penetrator, round/flat nose
+    # ── Swift ────────────────────────────────────────────────────────────────
+    "Scirocco II":  ("secant",  "medium"),  # bonded polymer-tip secant
+    # ── Norma ────────────────────────────────────────────────────────────────
+    "Oryx":         ("tangent", "medium"),  # bonded SP, traditional tangent
+    "Bondstrike":   ("secant",  "medium"),  # LR polymer-tip, secant
+    # ── Peregrine ────────────────────────────────────────────────────────────
+    "PlainsMaster": ("secant",  "medium"),  # VRG-4 polymer-tip, secant
+    "BushMaster":   ("tangent", "low"),     # VRG-3 solid penetrator, tangent
+}
+
 # ── Powder database ─────────────────────────────────────────────────────────
 POWDERS = [
     # temp_coeff: burn-rate multiplier per °F above/below 70°F reference
@@ -1280,18 +1342,23 @@ def api_calibrate_combined():
     except (KeyError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
 
+def _enrich_bullet(b):
+    """Add ogive_type and jump_sensitivity from OGIVE_MAP lookup."""
+    ogive, jump_sens = OGIVE_MAP.get(b["series"], ("tangent", "medium"))
+    return {**b, "ogive": ogive, "jump_sensitivity": jump_sens}
+
 @app.route("/api/bullets")
 def api_bullets():
     """Return bullets matching a bore diameter (±0.005 in) and optional mfg filter."""
     bore  = request.args.get("bore", type=float)
     mfg   = request.args.get("mfg", "")
     if bore is None:
-        return jsonify(BULLETS)
+        return jsonify([_enrich_bullet(b) for b in BULLETS])
     tol   = 0.006
     hits  = [b for b in BULLETS if abs(b["cal"] - bore) <= tol]
     if mfg:
         hits = [b for b in hits if b["mfg"] == mfg]
-    return jsonify(hits)
+    return jsonify([_enrich_bullet(b) for b in hits])
 
 @app.route("/api/bullet_mfgs")
 def api_bullet_mfgs():

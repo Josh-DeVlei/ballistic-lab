@@ -267,24 +267,43 @@ function onBulletSeriesChange() {
     const o = document.createElement('option');
     o.value       = b.id;
     o.textContent = `${b.wt} gr  ·  G7 ${b.bc_g7}`;
-    o.dataset.wt   = b.wt;
-    o.dataset.bcG1 = b.bc_g1;
-    o.dataset.bcG7 = b.bc_g7;
-    o.dataset.type = b.type;
+    o.dataset.wt       = b.wt;
+    o.dataset.bcG1     = b.bc_g1;
+    o.dataset.bcG7     = b.bc_g7;
+    o.dataset.type     = b.type;
+    o.dataset.ogive    = b.ogive        || 'tangent';
+    o.dataset.jumpSens = b.jump_sensitivity || 'medium';
     bSel.appendChild(o);
   });
 }
+
+let lastBulletOgive    = 'tangent';
+let lastBulletJumpSens = 'medium';
 
 function onBulletSelect() {
   const bSel = document.getElementById('bullet_select');
   const opt  = bSel.options[bSel.selectedIndex];
   if (!opt || !opt.value) { hideBCRow(); return; }
   document.getElementById('bullet_weight').value = opt.dataset.wt;
+
+  lastBulletOgive    = opt.dataset.ogive    || 'tangent';
+  lastBulletJumpSens = opt.dataset.jumpSens || 'medium';
+
   const badge = document.getElementById('bc-type-badge');
   badge.textContent = opt.dataset.type.toUpperCase();
   badge.className   = 'bc-chip type-' + opt.dataset.type;
   document.getElementById('bc-g1').textContent = opt.dataset.bcG1;
   document.getElementById('bc-g7').textContent = opt.dataset.bcG7;
+
+  // Ogive badge
+  const ogiveBadge = document.getElementById('bc-ogive-badge');
+  if (ogiveBadge) {
+    const labels = { tangent: 'TANGENT', secant: 'SECANT', hybrid: 'HYBRID' };
+    const cls    = { tangent: 'ogive-tangent', secant: 'ogive-secant', hybrid: 'ogive-hybrid' };
+    ogiveBadge.textContent = labels[lastBulletOgive] || lastBulletOgive.toUpperCase();
+    ogiveBadge.className   = 'bc-chip ' + (cls[lastBulletOgive] || '');
+  }
+
   document.getElementById('bc-row').classList.remove('d-none');
   scheduleAutoSim();
 }
@@ -658,7 +677,7 @@ function renderPrecisionPanel(d) {
     esRow.style.display = 'none';
   }
 
-  // Jump to lands
+  // Jump to lands — thresholds vary by bullet ogive type
   const jumpRow = document.getElementById('prec-jump-row');
   if (d.jump_thou !== null && d.jump_thou !== undefined && d.jump_thou > 0) {
     const thou = d.jump_thou;
@@ -666,22 +685,37 @@ function renderPrecisionPanel(d) {
     document.getElementById('prec-jump-thou').textContent = thou.toFixed(1);
     document.getElementById('prec-jump-mm').textContent   = mm;
 
+    // Ogive-specific thresholds (thou)
+    const thresholds = {
+      //          [touching, close,  moderate]
+      hybrid:     [40,       80,     120],   // very forgiving — tolerates large jumps
+      tangent:    [20,       40,     65],    // moderate sensitivity
+      secant:     lastBulletJumpSens === 'high'
+                    ? [12, 25, 40]           // VLD — very sensitive, needs to be near lands
+                    : [18, 35, 55],          // standard secant hunting/match
+    };
+    const t = thresholds[lastBulletOgive] || thresholds.tangent;
+
     let badgeText, badgeClass, note;
     if (thou <= 0) {
-      badgeText  = 'JAMMED';  badgeClass = 'off-node';
-      note = '· into the lands — watch for pressure spikes on extraction';
-    } else if (thou <= 15) {
-      badgeText  = 'TOUCHING'; badgeClass = 'on-node';
-      note = '· near-lands; ideal for match/secant-ogive bullets';
-    } else if (thou <= 30) {
-      badgeText  = 'CLOSE';    badgeClass = 'on-node';
-      note = '· close to lands; typically best accuracy zone';
-    } else if (thou <= 60) {
-      badgeText  = 'MODERATE'; badgeClass = 'close';
-      note = '· moderate jump; works well for hunting bullets, test in increments';
+      badgeText = 'JAMMED';    badgeClass = 'off-node';
+      note = '· into the lands — pressure spike risk on extraction';
+    } else if (thou <= t[0]) {
+      badgeText = 'IDEAL';     badgeClass = 'on-node';
+      note = `· ${lastBulletOgive} ogive sweet spot — consistent engraving`;
+    } else if (thou <= t[1]) {
+      badgeText = 'GOOD';      badgeClass = 'on-node';
+      note = `· acceptable for ${lastBulletOgive} ogive — test seating depth`;
+    } else if (thou <= t[2]) {
+      badgeText = 'MODERATE';  badgeClass = 'close';
+      note = lastBulletOgive === 'hybrid'
+        ? '· hybrid ogive handles this well — minor accuracy penalty'
+        : `· ${lastBulletOgive} ogive may show group degradation here`;
     } else {
-      badgeText  = 'LONG JUMP'; badgeClass = 'off-node';
-      note = '· bullet can tip/yaw before engraving — groups likely open up';
+      badgeText = 'LONG JUMP'; badgeClass = 'off-node';
+      note = lastBulletJumpSens === 'low'
+        ? `· large jump but ${lastBulletOgive} ogive is forgiving — still worth testing`
+        : '· bullet can tip/yaw before engaging rifling — groups likely open up';
     }
 
     document.getElementById('prec-jump-badge').textContent = badgeText;
