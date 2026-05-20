@@ -116,6 +116,16 @@ body {
   transform: translateY(0);
 }
 
+/* ── Sticky stat row ─────────────────────────────────────────────────────── */
+.stat-row-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  background: var(--bg);
+  padding-top: 6px;
+  padding-bottom: 4px;
+}
+
 /* ── Stat cards ──────────────────────────────────────────────────────────── */
 .stat-card {
   background: var(--bg3);
