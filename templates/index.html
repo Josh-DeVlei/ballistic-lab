@@ -4,6 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BallisticLab — Internal Ballistics Simulator</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#e85d04">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BallisticLab">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="/static/style.css">
@@ -11,20 +21,46 @@
 <body>
 
 <nav class="navbar navbar-dark px-3 py-2">
+  <!-- Mobile: hamburger to open inputs drawer -->
+  <button class="btn btn-sm d-lg-none me-2 navbar-toggle-btn"
+          type="button"
+          data-bs-toggle="offcanvas"
+          data-bs-target="#inputsPanel"
+          aria-controls="inputsPanel"
+          aria-label="Open inputs">
+    ☰
+  </button>
   <span class="navbar-brand mb-0">
     <span class="brand-icon">⊕</span> BallisticLab
-    <span style="font-size:0.65rem;font-weight:400;letter-spacing:1px;color:var(--muted);margin-left:6px;vertical-align:middle">v1.1</span>
+    <span style="font-size:0.65rem;font-weight:400;letter-spacing:1px;color:var(--muted);margin-left:6px;vertical-align:middle">v1.2</span>
   </span>
-  <span class="text-muted small">Internal Ballistics Simulator</span>
+  <span class="text-muted small d-none d-sm-inline">Internal Ballistics Simulator</span>
 </nav>
 
 <div class="container-fluid px-3 pt-3">
   <div class="row g-3">
 
-    <!-- ── LEFT PANEL: Inputs ─────────────────────────────────────────────── -->
-    <div class="col-lg-3 col-md-4">
-      <div class="card panel-card">
-        <div class="card-body">
+    <!-- ── LEFT PANEL: Inputs (offcanvas on mobile, column on desktop) ──────── -->
+    <div class="col-lg-3">
+
+      <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="inputsPanel"
+           aria-labelledby="inputsPanelLabel">
+
+        <!-- Offcanvas header — only visible on mobile -->
+        <div class="offcanvas-header d-lg-none inputs-drawer-header">
+          <span class="offcanvas-title fw-bold" id="inputsPanelLabel"
+                style="color:var(--accent);letter-spacing:1px;font-size:0.9rem">
+            ⚙ LOAD PARAMETERS
+          </span>
+          <button type="button" class="btn-close btn-close-white"
+                  data-bs-dismiss="offcanvas"
+                  data-bs-target="#inputsPanel"
+                  aria-label="Close"></button>
+        </div>
+
+        <div class="offcanvas-body p-0 p-lg-0">
+          <div class="card panel-card">
+            <div class="card-body">
 
           <!-- SAVED LOADS -->
           <h6 class="section-header">SAVED LOADS</h6>
@@ -208,12 +244,15 @@
             ⚠ ESTIMATES ONLY. Always consult published reloading manuals.
             Work up incrementally. Never exceed SAAMI max pressure.
           </div>
-        </div>
-      </div>
-    </div><!-- /left panel -->
+
+            </div>
+          </div>
+        </div><!-- /offcanvas-body -->
+      </div><!-- /offcanvas-lg -->
+    </div><!-- /col-lg-3 -->
 
     <!-- ── RIGHT PANEL: Results ───────────────────────────────────────────── -->
-    <div class="col-lg-9 col-md-8">
+    <div class="col-lg-9" id="results-col">
 
       <!-- ── Sticky top block: stat cards + node analysis ───────────────── -->
       <div class="sticky-top-panels">
@@ -383,7 +422,6 @@
                 <span id="node-cal-status" style="font-size:0.72rem;color:var(--muted)"></span>
               </div>
 
-
             </div>
           </div>
         </div>
@@ -459,7 +497,6 @@
         </div>
       </div>
 
-
     </div><!-- /right panel -->
   </div>
 </div>
@@ -468,6 +505,29 @@
 <script>
   window.BULLET_MFG_LIST = {{ bullet_mfgs | tojson }};
 </script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/static/app.js"></script>
+<script>
+  // Register service worker for PWA / offline support
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
+  // On mobile: after simulation auto-scroll results into view
+  (function () {
+    const origRun = window.runSimulation;
+    if (typeof origRun === 'function') {
+      window.runSimulation = function () {
+        origRun();
+        if (window.innerWidth < 992) {
+          setTimeout(() => {
+            const el = document.getElementById('results-col');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 400);
+        }
+      };
+    }
+  })();
+</script>
 </body>
 </html>

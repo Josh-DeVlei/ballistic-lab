@@ -946,6 +946,18 @@ def detect_ocw(results, mv_threshold=25.0, min_span_gr=0.35):
 
 # ── Routes ───────────────────────────────────────────────────────────────────
 
+@app.route("/sw.js")
+def service_worker():
+    from flask import send_from_directory
+    return send_from_directory(app.static_folder, 'sw.js',
+                               mimetype='application/javascript')
+
+@app.route("/manifest.json")
+def manifest():
+    from flask import send_from_directory
+    return send_from_directory(app.static_folder, 'manifest.json',
+                               mimetype='application/manifest+json')
+
 @app.route("/")
 def index():
     carts = sorted(CARTRIDGES, key=lambda c: c["name"])
