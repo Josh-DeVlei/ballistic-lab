@@ -116,8 +116,8 @@ body {
   transform: translateY(0);
 }
 
-/* ── Sticky stat row ─────────────────────────────────────────────────────── */
-.stat-row-sticky {
+/* ── Sticky top panels (stat cards + node analysis) ─────────────────────── */
+.sticky-top-panels {
   position: sticky;
   top: 0;
   z-index: 200;
@@ -126,15 +126,15 @@ body {
   padding-bottom: 4px;
 }
 
-.stat-row-sticky .stat-card {
+.sticky-top-panels .stat-card {
   padding: 8px 6px;
 }
 
-.stat-row-sticky .stat-value {
+.sticky-top-panels .stat-value {
   font-size: 1.25rem;
 }
 
-.stat-row-sticky .stat-label {
+.sticky-top-panels .stat-label {
   font-size: 0.58rem;
 }
 

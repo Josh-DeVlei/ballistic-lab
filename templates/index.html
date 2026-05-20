@@ -214,8 +214,11 @@
     <!-- ── RIGHT PANEL: Results ───────────────────────────────────────────── -->
     <div class="col-lg-9 col-md-8">
 
+      <!-- ── Sticky top block: stat cards + node analysis ───────────────── -->
+      <div class="sticky-top-panels">
+
       <!-- Stat cards -->
-      <div class="row g-2 mb-2 stat-row-sticky">
+      <div class="row g-2 mb-2">
         <div class="col-6 col-sm-4 col-xl">
           <div class="stat-card">
             <div class="stat-label">MUZZLE VEL.</div>
@@ -272,38 +275,7 @@
         </div>
       </div>
 
-      <!-- Pressure bar -->
-      <div class="mb-2 px-1" id="pbar-wrap" style="display:none">
-        <div class="d-flex justify-content-between small text-muted mb-1">
-          <span>0 PSI</span>
-          <span id="pbar-label">SAAMI max: —</span>
-        </div>
-        <div class="progress pressure-bar-track" style="height:16px">
-          <div id="pressure-bar" class="progress-bar" role="progressbar" style="width:0%"></div>
-        </div>
-      </div>
-
-      <!-- Charts -->
-      <div class="row g-2">
-        <div class="col-12 col-xl-6">
-          <div class="card panel-card">
-            <div class="card-body p-2">
-              <div class="chart-title">Pressure vs. Bullet Position</div>
-              <canvas id="chartPressure"></canvas>
-            </div>
-          </div>
-        </div>
-        <div class="col-12 col-xl-6">
-          <div class="card panel-card">
-            <div class="card-body p-2">
-              <div class="chart-title">Velocity vs. Bullet Position</div>
-              <canvas id="chartVelocity"></canvas>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Node analysis panel -->
+      <!-- Node analysis panel (sticky with stat bar) -->
       <div class="row g-2 mt-1" id="node-panel" style="display:none">
         <div class="col-12">
           <div class="card panel-card">
@@ -346,6 +318,39 @@
                 Green = on node (±0.025 ms) · Yellow = close (±0.060 ms) · Red = off node.
               </div>
 
+            </div>
+          </div>
+        </div>
+      </div>
+
+      </div><!-- /sticky-top-panels -->
+
+      <!-- Pressure bar -->
+      <div class="mb-2 px-1" id="pbar-wrap" style="display:none">
+        <div class="d-flex justify-content-between small text-muted mb-1">
+          <span>0 PSI</span>
+          <span id="pbar-label">SAAMI max: —</span>
+        </div>
+        <div class="progress pressure-bar-track" style="height:16px">
+          <div id="pressure-bar" class="progress-bar" role="progressbar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="row g-2">
+        <div class="col-12 col-xl-6">
+          <div class="card panel-card">
+            <div class="card-body p-2">
+              <div class="chart-title">Pressure vs. Bullet Position</div>
+              <canvas id="chartPressure"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="card panel-card">
+            <div class="card-body p-2">
+              <div class="chart-title">Velocity vs. Bullet Position</div>
+              <canvas id="chartVelocity"></canvas>
             </div>
           </div>
         </div>
