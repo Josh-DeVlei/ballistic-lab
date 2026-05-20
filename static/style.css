@@ -126,6 +126,18 @@ body {
   padding-bottom: 4px;
 }
 
+.stat-row-sticky .stat-card {
+  padding: 8px 6px;
+}
+
+.stat-row-sticky .stat-value {
+  font-size: 1.25rem;
+}
+
+.stat-row-sticky .stat-label {
+  font-size: 0.58rem;
+}
+
 /* ── Stat cards ──────────────────────────────────────────────────────────── */
 .stat-card {
   background: var(--bg3);
