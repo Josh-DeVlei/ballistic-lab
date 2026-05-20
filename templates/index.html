@@ -128,7 +128,7 @@
                  value="2.800" min="1.0" max="5.0" step="0.001"
                  oninput="updateJumpDisplay()">
 
-          <label class="form-label label-sm">Rifle Max OAL — jam/touch (inches)</label>
+          <label class="form-label label-sm">Jam OAL — bullet touching lands (inches)</label>
           <div class="d-flex gap-2 align-items-center mb-2">
             <input type="number" id="rifle_max_oal" class="form-control"
                    placeholder="e.g. 2.850" min="1.0" max="5.5" step="0.001"
@@ -136,7 +136,7 @@
             <span id="jump-display" class="jump-chip text-muted" style="white-space:nowrap">—</span>
           </div>
           <div class="small text-muted mb-3" style="font-size:0.67rem">
-            Leave Max OAL blank to skip jump calculation.
+            Jump = Jam OAL − Loaded COAL. Leave blank to skip.
           </div>
 
           <button class="btn btn-simulate w-100" onclick="runSimulation()">
@@ -412,6 +412,12 @@
                   at <span id="prec-group-range">—</span>
                   <span id="prec-node-factor" style="color:var(--muted); font-size:0.72rem"></span>
                 </span>
+                <span id="prec-jump-row" style="display:none; color:var(--text)">Jump:
+                  <strong id="prec-jump-thou" style="color:var(--accent2)">—</strong> thou
+                  (<strong id="prec-jump-mm" style="color:var(--accent2)">—</strong> mm)
+                  <span id="prec-jump-badge" class="node-badge" style="font-size:0.65rem;padding:1px 5px">—</span>
+                  <span id="prec-jump-note" style="color:var(--muted); font-size:0.72rem"></span>
+                </span>
               </div>
 
               <div class="mt-1" style="font-size:0.75rem; color:var(--text)">
@@ -419,6 +425,7 @@
                 Node window = ±fps of ES that keeps barrel time within ±0.025 ms of node.
                 Green Sg ≥ 1.5 · Yellow 1.0–1.5 · Red &lt; 1.0.
                 Predicted vertical group = velocity ES at range × node factor (×0.75 on node → ×1.6 off node).
+                Jump = Jam OAL − Loaded COAL: 0–15 thou ideal for match bullets · 15–40 thou typical hunting · &gt;60 thou groups open up.
                 Horizontal spread, wind, and rifle mechanical accuracy not included.
               </div>
 

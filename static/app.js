@@ -657,6 +657,40 @@ function renderPrecisionPanel(d) {
   } else {
     esRow.style.display = 'none';
   }
+
+  // Jump to lands
+  const jumpRow = document.getElementById('prec-jump-row');
+  if (d.jump_thou !== null && d.jump_thou !== undefined && d.jump_thou > 0) {
+    const thou = d.jump_thou;
+    const mm   = (thou * 0.0254).toFixed(2);
+    document.getElementById('prec-jump-thou').textContent = thou.toFixed(1);
+    document.getElementById('prec-jump-mm').textContent   = mm;
+
+    let badgeText, badgeClass, note;
+    if (thou <= 0) {
+      badgeText  = 'JAMMED';  badgeClass = 'off-node';
+      note = '· into the lands — watch for pressure spikes on extraction';
+    } else if (thou <= 15) {
+      badgeText  = 'TOUCHING'; badgeClass = 'on-node';
+      note = '· near-lands; ideal for match/secant-ogive bullets';
+    } else if (thou <= 30) {
+      badgeText  = 'CLOSE';    badgeClass = 'on-node';
+      note = '· close to lands; typically best accuracy zone';
+    } else if (thou <= 60) {
+      badgeText  = 'MODERATE'; badgeClass = 'close';
+      note = '· moderate jump; works well for hunting bullets, test in increments';
+    } else {
+      badgeText  = 'LONG JUMP'; badgeClass = 'off-node';
+      note = '· bullet can tip/yaw before engraving — groups likely open up';
+    }
+
+    document.getElementById('prec-jump-badge').textContent = badgeText;
+    document.getElementById('prec-jump-badge').className   = 'node-badge ' + badgeClass;
+    document.getElementById('prec-jump-note').textContent  = note;
+    jumpRow.style.display = '';
+  } else {
+    jumpRow.style.display = 'none';
+  }
 }
 
 /* ── Chronograph auto-apply ───────────────────────────────────────────────── */
