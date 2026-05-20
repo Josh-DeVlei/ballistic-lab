@@ -116,6 +116,29 @@ body {
   transform: translateY(0);
 }
 
+/* ── Stat bar (sticky one-row strip) ─────────────────────────────────────── */
+.stat-bar {
+  display: flex;
+  gap: 5px;
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  background: var(--bg2);
+  padding: 6px 0 6px;
+  margin-bottom: 8px;
+}
+
+.stat-bar .stat-card {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 6px 5px;
+}
+
+.stat-bar .stat-label   { font-size: 0.52rem; margin-bottom: 1px; }
+.stat-bar .stat-value   { font-size: 1.05rem; line-height: 1.1; }
+.stat-bar .stat-unit    { font-size: 0.58rem; margin-top: 1px; }
+.stat-bar .stat-sim-raw { font-size: 0.52rem; }
+
 /* ── Stat cards ──────────────────────────────────────────────────────────── */
 .stat-card {
   background: var(--bg3);
