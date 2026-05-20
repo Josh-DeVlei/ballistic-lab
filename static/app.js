@@ -22,7 +22,8 @@ const NODE_MULTIPLIERS = [1.0, 1.0968, 1.2523, 1.3499, 1.5046, 1.6031, 1.7568, 1
 const NODE_TOL_MS     = 0.025;
 
 function clientNodeAnalysis(btMs, barrelIn) {
-  const t1    = NODE_T1_COEFF * barrelIn;
+  const calFactor = (getNodeCal()?.factor) || 1.0;
+  const t1    = NODE_T1_COEFF * barrelIn * calFactor;
   const nodes = NODE_MULTIPLIERS.map(m => Math.round(t1 * m * 10000) / 10000);
   const deltas = nodes.map(n => btMs - n);
   const absD   = deltas.map(Math.abs);
@@ -81,17 +82,6 @@ function buildChart(id, labels, data, color, yLabel, existing) {
   });
 }
 
-/* ── Temperature sync (°F ↔ °C) ──────────────────────────────────────────── */
-function onTempFChange() {
-  const f = parseFloat(document.getElementById('temperature_f').value);
-  if (!isNaN(f)) document.getElementById('temperature_c').value = Math.round((f - 32) * 5 / 9);
-  scheduleAutoSim();
-}
-function onTempCChange() {
-  const c = parseFloat(document.getElementById('temperature_c').value);
-  if (!isNaN(c)) document.getElementById('temperature_f').value = Math.round(c * 9 / 5 + 32);
-  scheduleAutoSim();
-}
 
 /* ── Jump display (live, client-side) ─────────────────────────────────────── */
 function updateJumpDisplay() {
@@ -124,6 +114,61 @@ function lockCalibration() {
   updateCalDisplay();
   // Re-render results with calibration applied
   if (lastSimResult) updateResults(lastSimResult);
+}
+
+function lockNodeFromGroup() {
+  if (!lastSimResult) { alert('Run a simulation first, then enter your measured group size.'); return; }
+  const groupMm = parseFloat(document.getElementById('measured_group_mm').value);
+  if (!groupMm || groupMm < 1) { alert('Enter a valid group size in mm.'); return; }
+
+  const barrelIn  = parseFloat(document.getElementById('barrel_length').value) || 24;
+  const charge    = parseFloat(document.getElementById('charge_weight').value)  || null;
+
+  // Use kCal-adjusted barrel time if velocity is already calibrated
+  const { bt: simBt } = adjustedBarrelTime(lastSimResult.barrel_time_ms, lastSimResult.muzzle_velocity_fps);
+
+  // Find nearest default node
+  const nodeTimes = NODE_MULTIPLIERS.map(m => NODE_T1_COEFF * m * barrelIn);
+  const deltas    = nodeTimes.map(n => Math.abs(simBt - n));
+  const nearIdx   = deltas.indexOf(Math.min(...deltas));
+
+  // Back-calculate T₁ so this barrel time lands exactly on that node
+  const t1Cal     = simBt / (NODE_MULTIPLIERS[nearIdx] * barrelIn);
+  const calFactor = t1Cal / NODE_T1_COEFF;
+
+  setNodeCal({
+    factor:          calFactor,
+    barrel_in:       barrelIn,
+    t1_default:      NODE_T1_COEFF,
+    t1_calibrated:   t1Cal,
+    plateau_count:   1,
+    source:          'group',
+    identified_node: nearIdx + 1,
+    node_charge:     charge,
+    node_group_mm:   groupMm,
+  });
+
+  renderNodeCalBadge();
+  updateNodeGroupBadge();
+  scheduleAutoSim(0);
+}
+
+function updateNodeGroupBadge() {
+  const badge    = document.getElementById('node-group-badge');
+  const resetBtn = document.getElementById('node-group-reset-btn');
+  if (!badge) return;
+  const cal = getNodeCal();
+  if (cal && cal.source === 'group') {
+    const pct   = ((cal.factor - 1) * 100).toFixed(2);
+    const dir   = cal.factor >= 1 ? '+' : '';
+    badge.textContent = `Node cal ×${cal.factor.toFixed(3)}  (${cal.node_group_mm} mm)  ${dir}${pct}%`;
+    badge.className   = 'cal-badge active';
+    if (resetBtn) resetBtn.style.display = '';
+  } else {
+    badge.textContent = 'Node not calibrated';
+    badge.className   = 'cal-badge';
+    if (resetBtn) resetBtn.style.display = 'none';
+  }
 }
 
 function resetCalibration() {
@@ -277,13 +322,14 @@ async function runSimulation() {
     barrel_length: document.getElementById('barrel_length').value,
     coal:             document.getElementById('coal').value             || null,
     rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
-    temperature_f:    document.getElementById('temperature_f').value    || 70,
+    temperature_f:    70,
     case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
     twist_rate_in:    document.getElementById('twist_rate_in').value    || null,
     velocity_sd:      document.getElementById('velocity_sd').value      || null,
     analysis_range_m: document.getElementById('analysis_range_m').value || 100,
     bc_g7:            bcG7Val,
     bullet_type:      btypeVal,
+    node_cal_factor:  (getNodeCal()?.factor) || 1.0,
   };
 
   try {
@@ -300,12 +346,37 @@ async function runSimulation() {
     }
     updateResults(data);
   } catch (e) {
-    errBox.textContent = 'Network error — is the server running?';
+    console.error('[simulate] fetch error:', e);
+    errBox.textContent = 'Network error: ' + e.message;
     errBox.classList.remove('d-none');
   } finally {
     btn.textContent = '▶  SIMULATE';
     btn.disabled    = false;
   }
+}
+
+/* ── Per-charge barrel time adjustment ───────────────────────────────────── */
+// Returns { bt, source } where source is 'ladder', 'kcal', or 'sim'
+function adjustedBarrelTime(simBt, simFps) {
+  const cal = getNodeCal();
+  const chargeGr = parseFloat(document.getElementById('charge_weight').value);
+
+  // Priority 1: per-charge real velocity from stored ladder
+  if (cal?.ladder && !isNaN(chargeGr)) {
+    const closest = cal.ladder.reduce((best, pt) =>
+      Math.abs(pt.charge - chargeGr) < Math.abs(best.charge - chargeGr) ? pt : best
+    );
+    if (Math.abs(closest.charge - chargeGr) <= 0.3) {
+      return { bt: simBt * (simFps / closest.real_fps), source: 'ladder' };
+    }
+  }
+
+  // Priority 2: global kCal
+  if (kCal !== 1.0 && kCalBasisMv > 0) {
+    return { bt: simBt / kCal, source: 'kcal' };
+  }
+
+  return { bt: simBt, source: 'sim' };
 }
 
 /* ── Update results display ───────────────────────────────────────────────── */
@@ -377,7 +448,6 @@ function updateResults(d) {
   document.getElementById('s-jump').textContent  = d.jump_thou > 0 ? d.jump_thou : '—';
   document.getElementById('s-cap-nom').textContent = d.nominal_case_capacity;
   document.getElementById('s-cap').textContent     = d.adjusted_case_capacity;
-  document.getElementById('s-temp').textContent  = d.temperature_f;
   document.getElementById('s-sim-mv').textContent = d.muzzle_velocity_fps.toFixed(1);
 
   // Charts
@@ -389,13 +459,14 @@ function updateResults(d) {
   // Precision diagnostics panel
   renderPrecisionPanel(d);
 
-  // Node analysis — use calibrated barrel time if kCal is set
-  const brl    = parseFloat(document.getElementById('barrel_length').value);
-  const calBtMs = d.barrel_time_ms / kCal;   // faster real velocity = shorter barrel time
-  const nodeData = isCalibrated
+  // Node analysis — use per-charge real velocity (ladder) > kCal > raw sim
+  const brl = parseFloat(document.getElementById('barrel_length').value);
+  const { bt: calBtMs, source: btSource } = adjustedBarrelTime(d.barrel_time_ms, d.muzzle_velocity_fps);
+  const btAdjusted = btSource !== 'sim';
+  const nodeData = btAdjusted
     ? { ...d, ...clientNodeAnalysis(calBtMs, brl), barrel_time_ms: calBtMs, _calApplied: true }
     : d;
-  renderNodePanel(nodeData, brl, false, isCalibrated);
+  renderNodePanel(nodeData, brl, false, btAdjusted);
 
   // Reset chrono input
   document.getElementById('measured_velocity').value = '';
@@ -422,6 +493,32 @@ function renderNodePanel(data, barrelLengthIn, chronoAdjusted = false, calApplie
   document.getElementById('n-nearest').textContent = `Node ${nearest} (${nodes[nearest-1].toFixed(3)} ms)`;
   document.getElementById('n-delta').textContent   = (delta >= 0 ? '+' : '') + delta.toFixed(3);
   document.getElementById('n-brl').textContent     = barrelLengthIn;
+
+  // T₁ calibration badge
+  const nodeCal = getNodeCal();
+
+  const t1El = document.getElementById('n-t1-display');
+  if (t1El) {
+    if (nodeCal) {
+      const pct = ((nodeCal.factor - 1) * 100).toFixed(1);
+      const dir = nodeCal.factor >= 1 ? '+' : '';
+      t1El.innerHTML = `<strong style="color:var(--accent2)">${nodeCal.t1_calibrated?.toFixed(6)}</strong> ms/in`
+        + ` <span style="color:var(--muted)">(${dir}${pct}% vs default ${nodeCal.t1_default?.toFixed(6)})</span>`;
+    } else {
+      t1El.innerHTML = `<span style="color:var(--muted)">${(0.034022).toFixed(6)} ms/in (default)</span>`;
+    }
+  }
+  const calBadge = document.getElementById('node-cal-active-badge');
+  if (calBadge) {
+    if (nodeCal) {
+      const pct = ((nodeCal.factor - 1) * 100).toFixed(1);
+      const dir = nodeCal.factor >= 1 ? '+' : '';
+      calBadge.style.display = '';
+      calBadge.title = `T₁ = ${nodeCal.t1_calibrated?.toFixed(6)} ms/in  (${dir}${pct}% from default)`;
+    } else {
+      calBadge.style.display = 'none';
+    }
+  }
 
   // Calibrated / chrono row
   const chronoRow = document.getElementById('n-chrono-row');
@@ -491,6 +588,37 @@ function renderNodePanel(data, barrelLengthIn, chronoAdjusted = false, calApplie
       : `Chrono-adjusted: ${bt.toFixed(3)} ms`;
     timeline.appendChild(cc);
   }
+
+  // ── Predicted vertical group size ──────────────────────────────────────
+  // ES vertical (from velocity SD) × node proximity factor.
+  // ON NODE: bullet exits at consistent muzzle angle → tighter vertical.
+  // OFF NODE: charge variation drives muzzle through different angles at exit.
+  const groupRow  = document.getElementById('prec-group-row');
+  const esVmm     = lastSimResult?.prec_es_vertical_mm;
+  const rangeM    = lastSimResult?.prec_range_m;
+  if (esVmm && rangeM && esVmm > 0) {
+    const absDelta = Math.abs(delta);  // node_delta_ms (already in scope)
+    let nodeFactor, nodeLabel;
+    if (absDelta <= 0.025) {
+      nodeFactor = 0.75;
+      nodeLabel  = '· ×0.75 on node';
+    } else if (absDelta <= 0.060) {
+      nodeFactor = 0.75 + (absDelta - 0.025) / 0.035 * 0.35;  // 0.75 → 1.10
+      nodeLabel  = `· ×${nodeFactor.toFixed(2)} close to node`;
+    } else {
+      nodeFactor = Math.min(1.10 + (absDelta - 0.060) / 0.10 * 0.50, 1.60);  // 1.10 → 1.60
+      nodeLabel  = `· ×${nodeFactor.toFixed(2)} off node`;
+    }
+    const groupMm  = esVmm * nodeFactor;
+    const groupMoa = groupMm / (rangeM * 0.29089);
+    document.getElementById('prec-group-mm').textContent    = groupMm.toFixed(1);
+    document.getElementById('prec-group-moa').textContent   = groupMoa.toFixed(2);
+    document.getElementById('prec-group-range').textContent = rangeM + ' m';
+    document.getElementById('prec-node-factor').textContent = nodeLabel;
+    groupRow.style.display = '';
+  } else {
+    groupRow.style.display = 'none';
+  }
 }
 
 /* ── Precision diagnostics panel ─────────────────────────────────────────── */
@@ -553,6 +681,7 @@ async function applyChronoVelocity() {
         sim_barrel_time_ms: lastSimResult.barrel_time_ms,
         sim_mv_fps:         lastSimResult.muzzle_velocity_fps,
         measured_mv_fps:    measuredFps,
+        node_cal_factor:    (getNodeCal()?.factor) || 1.0,
       })
     });
     const data = await res.json();
@@ -630,21 +759,37 @@ async function loadSaved(id) {
   set('coal',             inp.coal);
   set('rifle_max_oal',    inp.rifle_max_oal);
   set('case_capacity_gr', inp.case_capacity_gr);
-  set('temperature_f',    inp.temperature_f);
-  set('velocity_sd',      inp.velocity_sd);
-  set('analysis_range_m', inp.analysis_range_m);
+  set('velocity_sd',       inp.velocity_sd);
+  set('analysis_range_m',  inp.analysis_range_m);
+  set('measured_group_mm', inp.measured_group_mm);
 
-  onTempFChange();
   updateJumpDisplay();
 
-  // Restore calibration
+  // Restore velocity calibration
   if (inp.kCal && inp.kCal !== 1.0 && inp.kCalBasisMv > 0) {
     kCal = inp.kCal; kCalBasisMv = inp.kCalBasisMv; kCalTempF = inp.kCalTempF || 70;
     localStorage.setItem('kCal',        kCal.toFixed(5));
     localStorage.setItem('kCalBasisMv', kCalBasisMv);
     localStorage.setItem('kCalTempF',   kCalTempF);
     updateCalDisplay();
+  } else {
+    kCal = 1.0; kCalBasisMv = 0; kCalTempF = 70;
+    localStorage.removeItem('kCal');
+    localStorage.removeItem('kCalBasisMv');
+    localStorage.removeItem('kCalTempF');
+    updateCalDisplay();
   }
+
+  // Restore node calibration
+  if (inp.nodeCal) {
+    setNodeCal(inp.nodeCal);
+  } else {
+    clearNodeCal();
+  }
+  renderNodeCalBadge();
+  updateNodeGroupBadge();
+  const nodeCalEl = document.getElementById('node-cal-input');
+  if (nodeCalEl) nodeCalEl.value = inp.nodeCalInput || '';
 
   runSimulation();
 }
@@ -681,12 +826,14 @@ function saveCurrentLoad() {
       coal:             document.getElementById('coal').value,
       rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
       case_capacity_gr: document.getElementById('case_capacity_gr').value,
-      temperature_f:    document.getElementById('temperature_f').value,
-      velocity_sd:      document.getElementById('velocity_sd').value      || null,
-      analysis_range_m: document.getElementById('analysis_range_m').value || 100,
+      velocity_sd:       document.getElementById('velocity_sd').value       || null,
+      analysis_range_m:  document.getElementById('analysis_range_m').value  || 100,
+      measured_group_mm: document.getElementById('measured_group_mm').value  || null,
       kCal,
       kCalBasisMv,
       kCalTempF,
+      nodeCal:     getNodeCal(),
+      nodeCalInput: document.getElementById('node-cal-input')?.value || null,
     },
     results: lastSimResult,
   };
@@ -708,410 +855,136 @@ function deleteCurrentLoad() {
   renderSavedList();
 }
 
-/* ── Load Development — Charge Weight Sweep ───────────────────────────────── */
-let chartSweepMV  = null;
-let chartSweepPsi = null;
-let chartSweepBT  = null;
-let chartRealMV   = null;
 
-/* Shared chart options for sweep/real-data charts */
-function sweepChartOpts(yLabel) {
-  return {
-    responsive: true,
-    maintainAspectRatio: true,
-    animation: { duration: 300 },
-    plugins: { legend: { display: false } },
-    scales: {
-      x: {
-        grid:  { color: '#2a2f3d' },
-        ticks: { color: '#6b7280', font: { size: 10 }, maxTicksLimit: 12 },
-        title: { display: true, text: 'Charge (gr)', color: '#6b7280', font: { size: 10 } }
-      },
-      y: {
-        grid:  { color: '#2a2f3d' },
-        ticks: { color: '#6b7280', font: { size: 10 } },
-        title: { display: true, text: yLabel, color: '#6b7280', font: { size: 10 } }
-      }
-    }
-  };
-}
+/* ── Node calibration ────────────────────────────────────────────────────── */
+function getNodeCal()      { try { return JSON.parse(localStorage.getItem('blNodeCal') || 'null'); } catch { return null; } }
+function setNodeCal(c)     { localStorage.setItem('blNodeCal', JSON.stringify(c)); }
+function clearNodeCal()    { localStorage.removeItem('blNodeCal'); }
 
-/* Client-side OCW plateau detection (mirrors Python detect_ocw) */
-function detectOcwJs(results, mvThreshold = 25.0, minSpanGr = 0.35) {
-  if (results.length < 3) return [];
-  const mvs     = results.map(r => r.mv_fps);
-  const charges = results.map(r => r.charge);
-  const zones   = [];
-  let i = 0;
-  while (i < results.length - 1) {
-    let j = i + 1;
-    while (j < results.length) {
-      const win = mvs.slice(i, j + 1);
-      if (Math.max(...win) - Math.min(...win) < mvThreshold) j++;
-      else break;
-    }
-    j--;
-    if (j > i && (charges[j] - charges[i]) >= minSpanGr) {
-      const slice = mvs.slice(i, j + 1);
-      zones.push({
-        start_charge: charges[i],
-        end_charge:   charges[j],
-        mv_avg:       Math.round(slice.reduce((a, b) => a + b, 0) / slice.length),
-      });
-      i = j + 1;
-    } else {
-      i++;
-    }
-  }
-  return zones;
-}
-
-/* Parse flexible charge/velocity text input */
-function parseRealData(text) {
-  const points = [];
+function parseChronoInput(text) {
+  const pts = [];
   for (const line of text.trim().split(/\n/)) {
     const nums = line.match(/[\d.]+/g);
     if (!nums || nums.length < 2) continue;
-    const a = parseFloat(nums[0]), b = parseFloat(nums[1]);
-    if (isNaN(a) || isNaN(b)) continue;
-    const charge = a < b ? a : b;
-    const vel    = a < b ? b : a;
-    if (charge >= 1 && charge <= 250 && vel >= 200 && vel <= 6000)
-      points.push({ charge, mv_fps: vel });
+    const vals = nums.map(parseFloat).filter(v => !isNaN(v));
+    if (vals.length < 2) continue;
+    const charge = Math.min(vals[0], vals[1]);
+    const fps    = Math.max(vals[0], vals[1]);
+    if (charge >= 1 && charge <= 250 && fps >= 200 && fps <= 6000)
+      pts.push({ charge, fps });
   }
-  return points.sort((a, b) => a.charge - b.charge);
+  return pts.sort((a, b) => a.charge - b.charge);
 }
 
-async function plotRealData() {
-  const points = parseRealData(document.getElementById('real-data-input').value);
-  if (points.length < 2) {
-    alert('Enter at least 2 charge/velocity pairs (one per line, e.g. "53.0  2892").');
+async function runNodeCalibration() {
+  const text = (document.getElementById('node-cal-input').value || '').trim();
+  if (!text) return;
+  const pts = parseChronoInput(text);
+  if (pts.length < 3) {
+    document.getElementById('node-cal-status').textContent = '⚠ Need at least 3 charge/velocity pairs.';
     return;
   }
-
-  const labels = points.map(p => p.charge.toFixed(2));
-  const mvs    = points.map(p => p.mv_fps);
-  const ocw    = detectOcwJs(points);
-
-  // ── MV chart (amber line + green OCW zones) ──
-  const mvDatasets = [{
-    data: mvs, borderColor: 'rgb(245,158,11)',
-    backgroundColor: 'rgba(245,158,11,0.08)',
-    borderWidth: 2, pointRadius: 4, fill: true, tension: 0.2,
-  }];
-  ocw.forEach(z => {
-    const iS    = points.findIndex(p => p.charge >= z.start_charge);
-    const iEraw = points.findIndex(p => p.charge >  z.end_charge) - 1;
-    const iE    = iEraw < 0 ? points.length - 1 : iEraw;
-    mvDatasets.push({
-      data: points.map((_, i) => (i >= iS && i <= iE) ? points[i].mv_fps : null),
-      borderColor: 'rgba(34,197,94,0.9)', backgroundColor: 'rgba(34,197,94,0.18)',
-      borderWidth: 3, pointRadius: 0, fill: true, tension: 0.2, spanGaps: false,
-    });
-  });
-
-  document.getElementById('real-data-result').style.display = 'block';
-  if (chartRealMV) chartRealMV.destroy();
-  chartRealMV = new Chart(
-    document.getElementById('chartRealMV').getContext('2d'),
-    { type: 'line', data: { labels, datasets: mvDatasets }, options: sweepChartOpts('fps') }
-  );
-
-  // ── Delta table ──
-  let tbl = '<table style="width:100%;border-collapse:collapse;font-size:0.73rem">'
-          + '<tr><th style="color:var(--muted);padding:2px 6px;text-align:left">Charge</th>'
-          + '<th style="color:var(--muted);padding:2px 6px;text-align:right">fps</th>'
-          + '<th style="color:var(--muted);padding:2px 6px;text-align:right">Δ</th></tr>';
-  points.forEach((p, i) => {
-    const delta  = i > 0 ? p.mv_fps - points[i - 1].mv_fps : null;
-    const dColor = delta === null ? 'var(--muted)'
-                 : delta < 15    ? 'var(--safe)'
-                 : delta > 30    ? 'var(--caution)'
-                 : 'var(--text)';
-    const dText  = delta === null ? '—' : (delta >= 0 ? '+' : '') + delta;
-    tbl += `<tr>
-      <td style="color:var(--text);padding:2px 6px">${p.charge.toFixed(1)} gr</td>
-      <td style="color:var(--text);padding:2px 6px;text-align:right">${p.mv_fps}</td>
-      <td style="color:${dColor};padding:2px 6px;text-align:right;font-weight:700">${dText}</td>
-    </tr>`;
-  });
-  tbl += '</table>';
-  document.getElementById('real-data-table').innerHTML = tbl;
-
-  // ── OCW text ──
-  const ocwDiv = document.getElementById('real-ocw-result');
-  ocwDiv.innerHTML = ocw.length > 0
-    ? '🎯 <strong style="color:var(--safe)">Measured OCW plateau(s):</strong> '
-        + ocw.map(z => `<span style="color:var(--text)">${z.start_charge}–${z.end_charge} gr (~${z.mv_avg} fps)</span>`).join(' &nbsp;·&nbsp; ')
-    : '<span style="color:var(--muted)">No clear OCW plateau in measured data.</span>';
-
-  // ── Auto-fetch matching simulation sweep for real node analysis ──
-  const barrel    = parseFloat(document.getElementById('barrel_length').value) || 24;
-  const gaps      = points.slice(1).map((p, i) => Math.round((p.charge - points[i].charge) * 100) / 100);
-  const chargeStep = Math.max(0.1, Math.min(1.0, gaps.length ? Math.min(...gaps) : 0.5));
+  const statusEl = document.getElementById('node-cal-status');
+  statusEl.textContent = '⏳ Running simulation for ' + pts.length + ' points…';
 
   const bSel = document.getElementById('bullet_select');
   const bOpt = bSel && bSel.options[bSel.selectedIndex];
-
-  const statusEl = document.getElementById('ladder-status');
-  statusEl.textContent = '⏳ Simulating…';
-
-  try {
-    const res = await fetch('/api/sweep', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        cartridge_id:     document.getElementById('cartridge').value,
-        bullet_weight:    document.getElementById('bullet_weight').value,
-        powder_id:        document.getElementById('powder').value,
-        barrel_length:    barrel,
-        coal:             document.getElementById('coal').value             || null,
-        rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
-        temperature_f:    document.getElementById('temperature_f').value    || 70,
-        case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
-        bullet_type:      (bOpt && bOpt.dataset.type) ? bOpt.dataset.type : 'match',
-        charge_start:     points[0].charge,
-        charge_end:       points[points.length - 1].charge,
-        charge_step:      chargeStep,
-      }),
-    });
-    const sweepData = await res.json();
-    if (sweepData.error || !sweepData.results.length) throw new Error(sweepData.error);
-
-    lastSweepData = sweepData;
-    // Update ladder range inputs to match
-    document.getElementById('sweep-start').value = points[0].charge.toFixed(1);
-    document.getElementById('sweep-end').value   = points[points.length - 1].charge.toFixed(1);
-
-    // Back-calculate real barrel time for each point
-    const realBTPoints = [];
-    points.forEach(rp => {
-      const simPt = sweepData.results.reduce((best, sp) =>
-        Math.abs(sp.charge - rp.charge) < Math.abs(best.charge - rp.charge) ? sp : best
-      );
-      if (Math.abs(simPt.charge - rp.charge) > chargeStep * 1.1) return;
-      const realBt = Math.round(simPt.bt_ms * (simPt.mv_fps / rp.mv_fps) * 10000) / 10000;
-      realBTPoints.push({
-        charge: rp.charge, real_fps: rp.mv_fps,
-        sim_fps: simPt.mv_fps, sim_bt: simPt.bt_ms, real_bt: realBt,
-        ...clientNodeAnalysis(realBt, barrel),
-      });
-    });
-
-    statusEl.textContent = sweepData.results.length + ' sim points matched';
-
-    // Render full sweep charts, then overlay real BT on the barrel-time chart
-    renderSweepCharts(sweepData);
-    if (realBTPoints.length > 0) {
-      rebuildBTWithRealData(sweepData, realBTPoints);
-      renderRealNodeTimeline(realBTPoints, sweepData.nodes_ms);
-      renderRealNodeTable(realBTPoints, ocwDiv);
-    }
-  } catch (e) {
-    statusEl.textContent = '';
-    ocwDiv.innerHTML += '<br><span style="color:var(--muted);font-size:0.72rem">Could not fetch sim data for node analysis.</span>';
-  }
-}
-
-/* Rebuild the BT sweep chart adding the real-bt line alongside the sim line */
-function rebuildBTWithRealData(sweepData, realBTPoints) {
-  const { results, nodes_ms } = sweepData;
-  const simLabels = results.map(r => r.charge.toFixed(2));
-  const simBTs    = results.map(r => r.bt_ms);
-
-  const datasets = [
-    {
-      data: simBTs, borderColor: 'rgba(34,197,94,0.5)',
-      backgroundColor: 'rgba(34,197,94,0.04)',
-      borderWidth: 1.5, pointRadius: 2, fill: true, tension: 0.3,
-    },
-    {
-      data: simLabels.map(lbl => {
-        const rp = realBTPoints.find(p => p.charge.toFixed(2) === lbl);
-        return rp ? rp.real_bt : null;
-      }),
-      borderColor: 'rgb(245,158,11)', backgroundColor: 'rgba(245,158,11,0.08)',
-      borderWidth: 2, pointRadius: 4, fill: false, tension: 0.2, spanGaps: false,
-    },
-  ];
-
-  if (nodes_ms) {
-    const btMin = Math.min(...simBTs);
-    const btMax = Math.max(...simBTs);
-    nodes_ms.forEach(n => {
-      if (n >= btMin * 0.88 && n <= btMax * 1.12) {
-        datasets.push({
-          data: simLabels.map(() => n), borderColor: 'rgba(58,134,255,0.55)',
-          backgroundColor: 'transparent',
-          borderWidth: 1, borderDash: [3, 3], pointRadius: 0, fill: false, tension: 0,
-        });
-      }
-    });
-  }
-
-  if (chartSweepBT) chartSweepBT.destroy();
-  chartSweepBT = new Chart(
-    document.getElementById('chartSweepBT').getContext('2d'),
-    { type: 'line', data: { labels: simLabels, datasets }, options: sweepChartOpts('ms') }
-  );
-}
-
-/* Real barrel-time node timeline (visual bar matching the existing node panel) */
-function renderRealNodeTimeline(realBTPoints, nodes_ms) {
-  const wrap = document.getElementById('real-node-timeline-wrap');
-  if (!wrap) return;
-  wrap.style.display = 'block';
-
-  const timeline     = document.getElementById('real-node-timeline');
-  const numLabels    = document.getElementById('real-node-num-labels');
-  const chargeLabels = document.getElementById('real-node-charge-labels');
-  timeline.innerHTML = numLabels.innerHTML = chargeLabels.innerHTML = '';
-
-  const tMin   = nodes_ms[0] * 0.92;
-  const tMax   = nodes_ms[nodes_ms.length - 1] * 1.05;
-  const tRange = tMax - tMin;
-  const pct    = t => Math.max(0, Math.min(100, (t - tMin) / tRange * 100));
-
-  // Node position markers + number labels above
-  nodes_ms.forEach((n, i) => {
-    const marker = document.createElement('div');
-    marker.className  = 'node-marker off';
-    marker.style.left = pct(n) + '%';
-    marker.title      = `Node ${i + 1}: ${n.toFixed(3)} ms`;
-    const line = document.createElement('div');
-    line.className = 'node-marker-line';
-    marker.appendChild(line);
-    timeline.appendChild(marker);
-
-    const nlbl = document.createElement('div');
-    nlbl.className    = 'node-label';
-    nlbl.style.left   = pct(n) + '%';
-    nlbl.textContent  = i + 1;
-    numLabels.appendChild(nlbl);
-  });
-
-  // One cursor per charge weight, coloured by node proximity
-  realBTPoints.forEach(p => {
-    const isOn    = p.node_status === 'ON NODE';
-    const isClose = p.node_status === 'CLOSE';
-    const color   = isOn ? 'var(--safe)' : isClose ? 'var(--caution)' : 'rgba(239,68,68,0.7)';
-    const glow    = isOn ? `box-shadow:0 0 6px var(--safe);` : '';
-
-    const cursor = document.createElement('div');
-    cursor.style.cssText = `position:absolute;top:-4px;bottom:-4px;`
-      + `width:${isOn ? 3 : 2}px;background:${color};border-radius:2px;`
-      + `transform:translateX(-50%);z-index:6;${glow}`;
-    cursor.style.left = pct(p.real_bt) + '%';
-    cursor.title = `${p.charge.toFixed(1)} gr  |  ${p.real_bt.toFixed(3)} ms  |  ${p.node_status}`;
-    timeline.appendChild(cursor);
-
-    const clbl = document.createElement('div');
-    clbl.style.cssText = `position:absolute;font-size:0.6rem;color:${color};`
-      + `transform:translateX(-50%);white-space:nowrap;`
-      + `font-weight:${isOn ? '700' : '400'};top:2px;`;
-    clbl.style.left   = pct(p.real_bt) + '%';
-    clbl.textContent  = p.charge.toFixed(1);
-    chargeLabels.appendChild(clbl);
-  });
-}
-
-/* Apply a real measured load directly to the main node analysis panel */
-function applyRealLoad(charge, realBt, realFps, rowEl) {
-  // Highlight the selected row
-  document.querySelectorAll('.real-bt-row').forEach(r => r.style.outline = 'none');
-  if (rowEl) rowEl.style.outline = '1px solid var(--accent2)';
-
-  // Fill inputs
-  document.getElementById('charge_weight').value     = charge.toFixed(1);
-  document.getElementById('measured_velocity').value = Math.round(realFps);
-
-  // Build node data from real barrel time and push to main panel
-  const barrel   = parseFloat(document.getElementById('barrel_length').value) || 24;
-  const nodeData = clientNodeAnalysis(realBt, barrel);
-
-  document.getElementById('node-panel').style.display = 'block';
-
-  // Construct a minimal data object for renderNodePanel
-  // barrel_time_ms = realBt so the orange "calibrated" cursor shows at the right place
-  const fakeData = {
-    barrel_time_ms:          realBt,
-    nodes_ms:                nodeData.nodes_ms,
-    nearest_node:            nodeData.nearest_node,
-    node_delta_ms:           nodeData.node_delta_ms,
-    node_status:             nodeData.node_status,
-    adjusted_barrel_time_ms: realBt,
+  const payload = {
+    cartridge_id:     document.getElementById('cartridge').value,
+    bullet_weight:    document.getElementById('bullet_weight').value,
+    powder_id:        document.getElementById('powder').value,
+    barrel_length:    document.getElementById('barrel_length').value,
+    coal:             document.getElementById('coal').value             || null,
+    rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
+    temperature_f:    70,
+    case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
+    chrono_data:      pts,
   };
 
-  // Pass calApplied=true so the panel shows "Measured barrel time" label
-  renderNodePanel(fakeData, barrel, false, true);
+  try {
+    const res  = await fetch('/api/calibrate_nodes', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (data.error) { statusEl.textContent = '⚠ ' + data.error; return; }
 
-  // Override the chrono row label to say "Measured"
-  const chronoRow = document.getElementById('n-chrono-row');
-  if (chronoRow) {
-    chronoRow.style.display = '';
-    chronoRow.innerHTML = `<span style="color:var(--text)">Measured barrel time:`
-      + ` <strong style="color:var(--accent2)">${realBt.toFixed(3)}</strong> ms`
-      + ` &nbsp;·&nbsp; ${charge.toFixed(1)} gr @ ${Math.round(realFps)} fps</span>`;
+    const barrelIn = parseFloat(document.getElementById('barrel_length').value) || 24;
+    setNodeCal({
+      factor:         data.cal_factor,
+      barrel_in:      barrelIn,
+      t1_default:     data.default_t1,
+      t1_calibrated:  data.t1_calibrated,
+      plateau_count:  data.plateau_count,
+      ladder:         data.sim_results.map(r => ({
+        charge:   r.charge,
+        sim_fps:  r.sim_fps,
+        real_fps: r.real_fps,
+      })),
+    });
+
+    statusEl.textContent = '';
+    renderNodeCalBadge();
+    scheduleAutoSim(0);
+  } catch (e) {
+    statusEl.textContent = 'Network error: ' + e.message;
   }
 }
 
-/* Node analysis table for each real data point */
-function renderRealNodeTable(realBTPoints, ocwDiv) {
-  let html = '<div style="margin-top:10px">'
-    + '<div style="font-size:0.72rem;font-weight:700;letter-spacing:1px;color:var(--muted);'
-    + 'text-transform:uppercase;margin-bottom:4px">Real Barrel Time → Node Analysis'
-    + ' <span style="font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)">'
-    + '— click a row to apply it to the main node panel</span></div>'
-    + '<table style="width:100%;border-collapse:collapse;font-size:0.73rem">'
-    + '<tr>'
-    + '<th style="color:var(--muted);padding:2px 6px;text-align:left">Charge</th>'
-    + '<th style="color:var(--muted);padding:2px 6px;text-align:right">Real fps</th>'
-    + '<th style="color:var(--muted);padding:2px 6px;text-align:right">Real BT</th>'
-    + '<th style="color:var(--muted);padding:2px 6px;text-align:left">Node</th>'
-    + '<th style="color:var(--muted);padding:2px 6px;text-align:right">Δ ms</th>'
-    + '</tr>';
+function renderNodeCalBadge() {
+  const cal = getNodeCal();
+  const el  = document.getElementById('node-cal-result');
+  if (!el) return;
+  if (!cal) { el.style.display = 'none'; return; }
 
-  realBTPoints.forEach((p, idx) => {
-    const isOn    = p.node_status === 'ON NODE';
-    const isClose = p.node_status === 'CLOSE';
-    const col     = isOn ? 'var(--safe)' : isClose ? 'var(--caution)' : 'var(--text)';
-    const bg      = isOn ? 'rgba(34,197,94,0.12)' : isClose ? 'rgba(245,158,11,0.10)' : 'transparent';
-    const delta   = (p.node_delta_ms >= 0 ? '+' : '') + p.node_delta_ms.toFixed(3);
-    html += `<tr class="real-bt-row" style="background:${bg};cursor:pointer"
-               onclick="applyRealLoad(${p.charge},${p.real_bt},${p.real_fps},this)"
-               title="Click to apply this load to the main node analysis">
-      <td style="color:${col};padding:3px 6px;font-weight:${isOn?'700':'400'}">${p.charge.toFixed(1)} gr</td>
-      <td style="color:var(--text);padding:3px 6px;text-align:right">${p.real_fps}</td>
-      <td style="color:${col};padding:3px 6px;text-align:right;font-weight:${isOn?'700':'400'}">${p.real_bt.toFixed(3)} ms</td>
-      <td style="color:${col};padding:3px 6px">${isOn ? '✓ ' : ''}Node ${p.nearest_node}</td>
-      <td style="color:${col};padding:3px 6px;text-align:right">${delta}</td>
-    </tr>`;
-  });
+  const pct    = ((cal.factor - 1) * 100).toFixed(2);
+  const dir    = cal.factor >= 1 ? '+' : '';
+  const color  = Math.abs(cal.factor - 1) < 0.01 ? 'var(--safe)' : 'var(--caution)';
 
-  html += '</table>'
-    + '<div style="margin-top:4px;font-size:0.7rem;color:var(--muted)">'
-    + 'Real BT = Sim BT × (Sim fps ÷ Real fps).  '
-    + 'Green = on node (±0.025 ms) · Yellow = close (±0.060 ms)</div>'
-    + '</div>';
+  const sourceNote = cal.source === 'group'
+    ? `Group ladder · Node ${cal.identified_node} at ${cal.node_charge}gr (${cal.node_group_mm.toFixed(1)} mm) · default ${cal.t1_default.toFixed(6)} ms/in`
+    : `Fitted from ${cal.plateau_count} plateau point(s) · default ${cal.t1_default.toFixed(6)} ms/in`;
 
-  ocwDiv.innerHTML += html;
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="font-size:0.7rem;font-weight:700;color:var(--safe);letter-spacing:0.5px">✓ CALIBRATED</span>
+      <span style="font-size:0.75rem;color:var(--text)">T₁ = <strong style="color:var(--accent2)">${cal.t1_calibrated.toFixed(6)}</strong> ms/in</span>
+      <span style="font-size:0.72rem;color:${color}">${dir}${pct}% from default</span>
+      <button class="btn-cal-reset" onclick="resetNodeCal()" style="margin-left:auto">Reset</button>
+    </div>
+    <div style="font-size:0.67rem;color:var(--muted);margin-top:3px">
+      ${sourceNote}
+    </div>`;
 }
 
-function autoFillSweepRange() {
-  const cw = parseFloat(document.getElementById('charge_weight').value) || 42.0;
-  document.getElementById('sweep-start').value = Math.max(1, +(cw - 4.0).toFixed(1));
-  document.getElementById('sweep-end').value   = +(cw + 2.0).toFixed(1);
+function resetNodeCal() {
+  clearNodeCal();
+  const el = document.getElementById('node-cal-result');
+  if (el) el.style.display = 'none';
+  const st = document.getElementById('node-cal-status');
+  if (st) st.textContent = 'Calibration cleared — using default nodes.';
+  updateNodeGroupBadge();
+  scheduleAutoSim(0);
 }
 
-let lastSweepData = null;
+function parseGroupInput(text) {
+  return text.split('\n')
+    .map(l => l.trim()).filter(Boolean)
+    .map(l => { const p = l.split(/[\s,\t]+/); return { charge: parseFloat(p[0]), group_mm: parseFloat(p[1]) }; })
+    .filter(p => !isNaN(p.charge) && !isNaN(p.group_mm));
+}
 
-async function runLadder() {
-  const statusEl = document.getElementById('ladder-status');
-  statusEl.textContent = '⏳ Computing…';
-
-  const bSel    = document.getElementById('bullet_select');
-  const bOpt    = bSel && bSel.options[bSel.selectedIndex];
-  const btypeVal = (bOpt && bOpt.dataset.type) ? bOpt.dataset.type : 'match';
+async function calibrateFromGroups() {
+  const text = (document.getElementById('group-cal-input').value || '').trim();
+  if (!text) return;
+  const pts = parseGroupInput(text);
+  const statusEl = document.getElementById('group-cal-status');
+  if (pts.length < 3) {
+    statusEl.textContent = '⚠ Need at least 3 charge/group-size pairs.';
+    return;
+  }
+  statusEl.textContent = '⏳ Running simulation for ' + pts.length + ' points…';
 
   const payload = {
     cartridge_id:     document.getElementById('cartridge').value,
@@ -1120,127 +993,37 @@ async function runLadder() {
     barrel_length:    document.getElementById('barrel_length').value,
     coal:             document.getElementById('coal').value             || null,
     rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
-    temperature_f:    document.getElementById('temperature_f').value    || 70,
+    temperature_f:    70,
     case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
-    bullet_type:      btypeVal,
-    charge_start:     parseFloat(document.getElementById('sweep-start').value),
-    charge_end:       parseFloat(document.getElementById('sweep-end').value),
-    charge_step:      parseFloat(document.getElementById('sweep-step').value),
+    group_data:       pts,
   };
 
   try {
-    const res  = await fetch('/api/sweep', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify(payload),
+    const res  = await fetch('/api/calibrate_group_size', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     });
     const data = await res.json();
     if (data.error) { statusEl.textContent = '⚠ ' + data.error; return; }
-    statusEl.textContent = data.results.length + ' points';
-    renderSweepCharts(data);
+
+    const barrelIn = parseFloat(document.getElementById('barrel_length').value) || 24;
+    setNodeCal({
+      factor:          data.cal_factor,
+      barrel_in:       barrelIn,
+      t1_default:      data.default_t1,
+      t1_calibrated:   data.t1_calibrated,
+      plateau_count:   1,
+      source:          'group',
+      identified_node: data.identified_node,
+      node_charge:     data.node_charge,
+      node_group_mm:   data.node_group_mm,
+    });
+
+    statusEl.textContent = '';
+    renderNodeCalBadge();
+    scheduleAutoSim(0);
   } catch (e) {
-    statusEl.textContent = 'Network error';
-  }
-}
-
-function renderSweepCharts(data) {
-  const { results, ocw_zones, saami_max_psi, nodes_ms } = data;
-  const labels  = results.map(r => r.charge.toFixed(2));
-  const mvs     = results.map(r => r.mv_fps);
-  const psis    = results.map(r => r.max_psi);
-  const bts     = results.map(r => r.bt_ms);
-
-  lastSweepData = data;
-  document.getElementById('ladder-charts').style.display = 'block';
-
-  const sweepOpts = sweepChartOpts;
-
-  // ── 1. MV chart — main line + OCW zone overlay ──
-  const mvDatasets = [{
-    data: mvs, borderColor: 'rgb(58,134,255)',
-    backgroundColor: 'rgba(58,134,255,0.08)',
-    borderWidth: 2, pointRadius: 3, fill: true, tension: 0.3,
-  }];
-  ocw_zones.forEach(z => {
-    const iStart = results.findIndex(r => r.charge >= z.start_charge);
-    const iEnd   = results.findIndex(r => r.charge >  z.end_charge) - 1;
-    const end    = iEnd < 0 ? results.length - 1 : iEnd;
-    mvDatasets.push({
-      data: results.map((r, i) => (i >= iStart && i <= end) ? r.mv_fps : null),
-      borderColor: 'rgba(34,197,94,0.9)', backgroundColor: 'rgba(34,197,94,0.18)',
-      borderWidth: 3, pointRadius: 0, fill: true, tension: 0.3, spanGaps: false,
-    });
-  });
-
-  if (chartSweepMV) chartSweepMV.destroy();
-  chartSweepMV = new Chart(document.getElementById('chartSweepMV').getContext('2d'), {
-    type: 'line', data: { labels, datasets: mvDatasets }, options: sweepOpts('fps'),
-  });
-
-  // ── 2. Pressure chart — line + threshold dashes + SAAMI line ──
-  const psiDatasets = [{
-    data: psis, borderColor: 'rgb(232,93,4)',
-    backgroundColor: 'rgba(232,93,4,0.08)',
-    borderWidth: 2, pointRadius: 3, fill: true, tension: 0.3,
-  }];
-  const thresholds = [
-    { psi: 65000, color: 'rgba(245,158,11,0.75)' },
-    { psi: 68000, color: 'rgba(249,115,22,0.75)' },
-    { psi: 72000, color: 'rgba(239,68,68,0.75)'  },
-  ];
-  thresholds.forEach(t => {
-    psiDatasets.push({
-      data: labels.map(() => t.psi), borderColor: t.color, backgroundColor: 'transparent',
-      borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, fill: false, tension: 0,
-    });
-  });
-  if (saami_max_psi) {
-    psiDatasets.push({
-      data: labels.map(() => saami_max_psi), borderColor: 'rgba(239,68,68,0.9)',
-      backgroundColor: 'transparent',
-      borderWidth: 2, borderDash: [8, 4], pointRadius: 0, fill: false, tension: 0,
-    });
-  }
-
-  if (chartSweepPsi) chartSweepPsi.destroy();
-  chartSweepPsi = new Chart(document.getElementById('chartSweepPsi').getContext('2d'), {
-    type: 'line', data: { labels, datasets: psiDatasets }, options: sweepOpts('PSI'),
-  });
-
-  // ── 3. Barrel time chart — line + node dashes ──
-  const btDatasets = [{
-    data: bts, borderColor: 'rgb(34,197,94)',
-    backgroundColor: 'rgba(34,197,94,0.08)',
-    borderWidth: 2, pointRadius: 3, fill: true, tension: 0.3,
-  }];
-  if (nodes_ms) {
-    const btMin = Math.min(...bts);
-    const btMax = Math.max(...bts);
-    nodes_ms.forEach((n, i) => {
-      if (n >= btMin * 0.90 && n <= btMax * 1.10) {
-        btDatasets.push({
-          data: labels.map(() => n), borderColor: 'rgba(58,134,255,0.55)',
-          backgroundColor: 'transparent',
-          borderWidth: 1, borderDash: [3, 3], pointRadius: 0, fill: false, tension: 0,
-        });
-      }
-    });
-  }
-
-  if (chartSweepBT) chartSweepBT.destroy();
-  chartSweepBT = new Chart(document.getElementById('chartSweepBT').getContext('2d'), {
-    type: 'line', data: { labels, datasets: btDatasets }, options: sweepOpts('ms'),
-  });
-
-  // ── OCW summary text ──
-  const ocwDiv = document.getElementById('ladder-ocw');
-  if (ocw_zones.length > 0) {
-    ocwDiv.innerHTML = '🎯 <strong style="color:var(--safe)">OCW plateau(s) detected:</strong> ' +
-      ocw_zones.map(z =>
-        `<span style="color:var(--text)">${z.start_charge}–${z.end_charge} gr  (~${z.mv_avg} fps)</span>`
-      ).join(' &nbsp;·&nbsp; ');
-  } else {
-    ocwDiv.innerHTML = '<span style="color:var(--muted)">No clear OCW plateau in this range — try a wider sweep or finer step.</span>';
+    statusEl.textContent = 'Network error: ' + e.message;
   }
 }
 
@@ -1250,7 +1033,8 @@ document.addEventListener('DOMContentLoaded', () => {
   onCartridgeChange();
   updateJumpDisplay();
   updateCalDisplay();
-  autoFillSweepRange();
+  renderNodeCalBadge();
+  updateNodeGroupBadge();
 
   // Inputs that trigger auto-simulation on change
   const autoSimInputs = [
@@ -1265,8 +1049,4 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('powder').addEventListener('change', onPowderChange);
   document.getElementById('analysis_range_m').addEventListener('change', () => scheduleAutoSim());
 
-  // Temperature: sync °F ↔ °C then auto-sim
-  document.getElementById('temperature_f').addEventListener('input', onTempFChange);
-  document.getElementById('temperature_c').addEventListener('input', onTempCChange);
-  onTempFChange();
 });

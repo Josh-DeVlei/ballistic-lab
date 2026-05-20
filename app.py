@@ -62,13 +62,32 @@ BULLETS = [
     {"id":"h_sst_150_308",   "mfg":"Hornady","series":"SST",         "cal":0.308,"wt":150,  "bc_g1":0.415,"bc_g7":0.210,"type":"hunting"},
     {"id":"h_sst_165_308",   "mfg":"Hornady","series":"SST",         "cal":0.308,"wt":165,  "bc_g1":0.447,"bc_g7":0.226,"type":"hunting"},
     {"id":"h_sst_180_308",   "mfg":"Hornady","series":"SST",         "cal":0.308,"wt":180,  "bc_g1":0.507,"bc_g7":0.256,"type":"hunting"},
-    # V-MAX (Varmint)
+    # V-MAX (Varmint — full lineup across all calibres)
+    # .17 cal (0.172")
+    {"id":"h_vmax_15_172",   "mfg":"Hornady","series":"V-MAX",       "cal":0.172,"wt":15.5, "bc_g1":0.130,"bc_g7":0.066,"type":"varmint"},
+    {"id":"h_vmax_20_172",   "mfg":"Hornady","series":"V-MAX",       "cal":0.172,"wt":20,   "bc_g1":0.185,"bc_g7":0.093,"type":"varmint"},
+    # .20 cal (0.204")
+    {"id":"h_vmax_32_204",   "mfg":"Hornady","series":"V-MAX",       "cal":0.204,"wt":32,   "bc_g1":0.210,"bc_g7":0.106,"type":"varmint"},
+    {"id":"h_vmax_40_204",   "mfg":"Hornady","series":"V-MAX",       "cal":0.204,"wt":40,   "bc_g1":0.275,"bc_g7":0.139,"type":"varmint"},
+    # .22 cal (0.224")
+    {"id":"h_vmax_35_224",   "mfg":"Hornady","series":"V-MAX",       "cal":0.224,"wt":35,   "bc_g1":0.150,"bc_g7":0.076,"type":"varmint"},
     {"id":"h_vmax_40_224",   "mfg":"Hornady","series":"V-MAX",       "cal":0.224,"wt":40,   "bc_g1":0.200,"bc_g7":0.101,"type":"varmint"},
+    {"id":"h_vmax_45_224",   "mfg":"Hornady","series":"V-MAX",       "cal":0.224,"wt":45,   "bc_g1":0.215,"bc_g7":0.108,"type":"varmint"},
     {"id":"h_vmax_50_224",   "mfg":"Hornady","series":"V-MAX",       "cal":0.224,"wt":50,   "bc_g1":0.242,"bc_g7":0.122,"type":"varmint"},
     {"id":"h_vmax_53_224",   "mfg":"Hornady","series":"V-MAX",       "cal":0.224,"wt":53,   "bc_g1":0.290,"bc_g7":0.146,"type":"varmint"},
     {"id":"h_vmax_55_224",   "mfg":"Hornady","series":"V-MAX",       "cal":0.224,"wt":55,   "bc_g1":0.255,"bc_g7":0.129,"type":"varmint"},
+    {"id":"h_vmax_60_224",   "mfg":"Hornady","series":"V-MAX",       "cal":0.224,"wt":60,   "bc_g1":0.300,"bc_g7":0.151,"type":"varmint"},
+    # .24 cal / 6mm (0.243")
     {"id":"h_vmax_55_243",   "mfg":"Hornady","series":"V-MAX",       "cal":0.243,"wt":55,   "bc_g1":0.276,"bc_g7":0.139,"type":"varmint"},
+    {"id":"h_vmax_58_243",   "mfg":"Hornady","series":"V-MAX",       "cal":0.243,"wt":58,   "bc_g1":0.285,"bc_g7":0.144,"type":"varmint"},
     {"id":"h_vmax_60_243",   "mfg":"Hornady","series":"V-MAX",       "cal":0.243,"wt":60,   "bc_g1":0.305,"bc_g7":0.154,"type":"varmint"},
+    {"id":"h_vmax_75_243",   "mfg":"Hornady","series":"V-MAX",       "cal":0.243,"wt":75,   "bc_g1":0.340,"bc_g7":0.171,"type":"varmint"},
+    {"id":"h_vmax_87_243",   "mfg":"Hornady","series":"V-MAX",       "cal":0.243,"wt":87,   "bc_g1":0.400,"bc_g7":0.202,"type":"varmint"},
+    # .25 cal (0.257")
+    {"id":"h_vmax_75_257",   "mfg":"Hornady","series":"V-MAX",       "cal":0.257,"wt":75,   "bc_g1":0.310,"bc_g7":0.156,"type":"varmint"},
+    {"id":"h_vmax_87_257",   "mfg":"Hornady","series":"V-MAX",       "cal":0.257,"wt":87,   "bc_g1":0.370,"bc_g7":0.187,"type":"varmint"},
+    # .26 cal / 6.5mm (0.264")
+    {"id":"h_vmax_95_264",   "mfg":"Hornady","series":"V-MAX",       "cal":0.264,"wt":95,   "bc_g1":0.390,"bc_g7":0.197,"type":"varmint"},
     # BTHP Match
     {"id":"h_bthp_52_224",   "mfg":"Hornady","series":"BTHP Match",  "cal":0.224,"wt":52,   "bc_g1":0.236,"bc_g7":0.119,"type":"match"},
     {"id":"h_bthp_68_224",   "mfg":"Hornady","series":"BTHP Match",  "cal":0.224,"wt":68,   "bc_g1":0.380,"bc_g7":0.192,"type":"match"},
@@ -295,6 +314,155 @@ BULLETS = [
     {"id":"sp_gs_200_308",   "mfg":"Speer",  "series":"Grand Slam",  "cal":0.308,"wt":200,  "bc_g1":0.546,"bc_g7":0.275,"type":"hunting"},
     # Gold Dot (rifle)
     {"id":"sp_gd_150_308",   "mfg":"Speer",  "series":"Gold Dot",    "cal":0.308,"wt":150,  "bc_g1":0.390,"bc_g7":0.197,"type":"hunting"},
+
+    # ════════════════════════════════════════════════════════════════
+    # HORNADY — ADDITIONAL SERIES
+    # (InterLock, InterBond, DGX Bonded, DGS — widely stocked in SA)
+    # ════════════════════════════════════════════════════════════════
+    # InterLock SP/BTSP (classic affordable hunting bullet — #1 seller in SA)
+    {"id":"h_il_100_243",  "mfg":"Hornady","series":"InterLock",    "cal":0.243,"wt":100,  "bc_g1":0.351,"bc_g7":0.177,"type":"hunting"},
+    {"id":"h_il_129_264",  "mfg":"Hornady","series":"InterLock",    "cal":0.264,"wt":129,  "bc_g1":0.460,"bc_g7":0.232,"type":"hunting"},
+    {"id":"h_il_140_264",  "mfg":"Hornady","series":"InterLock",    "cal":0.264,"wt":140,  "bc_g1":0.490,"bc_g7":0.247,"type":"hunting"},
+    {"id":"h_il_130_277",  "mfg":"Hornady","series":"InterLock",    "cal":0.277,"wt":130,  "bc_g1":0.365,"bc_g7":0.184,"type":"hunting"},
+    {"id":"h_il_150_277",  "mfg":"Hornady","series":"InterLock",    "cal":0.277,"wt":150,  "bc_g1":0.476,"bc_g7":0.240,"type":"hunting"},
+    {"id":"h_il_150_308",  "mfg":"Hornady","series":"InterLock",    "cal":0.308,"wt":150,  "bc_g1":0.338,"bc_g7":0.171,"type":"hunting"},
+    {"id":"h_il_165_308",  "mfg":"Hornady","series":"InterLock",    "cal":0.308,"wt":165,  "bc_g1":0.410,"bc_g7":0.207,"type":"hunting"},
+    {"id":"h_il_180_308",  "mfg":"Hornady","series":"InterLock",    "cal":0.308,"wt":180,  "bc_g1":0.452,"bc_g7":0.228,"type":"hunting"},
+    {"id":"h_il_220_308",  "mfg":"Hornady","series":"InterLock",    "cal":0.308,"wt":220,  "bc_g1":0.234,"bc_g7":0.118,"type":"hunting"},
+    {"id":"h_il_225_338",  "mfg":"Hornady","series":"InterLock",    "cal":0.338,"wt":225,  "bc_g1":0.558,"bc_g7":0.281,"type":"hunting"},
+    {"id":"h_il_270_375",  "mfg":"Hornady","series":"InterLock",    "cal":0.375,"wt":270,  "bc_g1":0.249,"bc_g7":0.126,"type":"hunting"},
+    {"id":"h_il_300_375",  "mfg":"Hornady","series":"InterLock",    "cal":0.375,"wt":300,  "bc_g1":0.304,"bc_g7":0.153,"type":"hunting"},
+    {"id":"h_il_286_366",  "mfg":"Hornady","series":"InterLock",    "cal":0.366,"wt":286,  "bc_g1":0.390,"bc_g7":0.197,"type":"hunting"},
+    # InterBond (bonded core — deep penetration on plains game)
+    {"id":"h_ib_140_264",  "mfg":"Hornady","series":"InterBond",    "cal":0.264,"wt":140,  "bc_g1":0.550,"bc_g7":0.277,"type":"hunting"},
+    {"id":"h_ib_130_277",  "mfg":"Hornady","series":"InterBond",    "cal":0.277,"wt":130,  "bc_g1":0.388,"bc_g7":0.196,"type":"hunting"},
+    {"id":"h_ib_150_277",  "mfg":"Hornady","series":"InterBond",    "cal":0.277,"wt":150,  "bc_g1":0.478,"bc_g7":0.241,"type":"hunting"},
+    {"id":"h_ib_165_308",  "mfg":"Hornady","series":"InterBond",    "cal":0.308,"wt":165,  "bc_g1":0.447,"bc_g7":0.226,"type":"hunting"},
+    {"id":"h_ib_180_308",  "mfg":"Hornady","series":"InterBond",    "cal":0.308,"wt":180,  "bc_g1":0.480,"bc_g7":0.242,"type":"hunting"},
+    # DGX Bonded (Dangerous Game eXpanding — Africa first-shot bullet)
+    {"id":"h_dgx_270_375", "mfg":"Hornady","series":"DGX Bonded",   "cal":0.375,"wt":270,  "bc_g1":0.248,"bc_g7":0.125,"type":"hunting"},
+    {"id":"h_dgx_300_375", "mfg":"Hornady","series":"DGX Bonded",   "cal":0.375,"wt":300,  "bc_g1":0.285,"bc_g7":0.144,"type":"hunting"},
+    {"id":"h_dgx_400_416", "mfg":"Hornady","series":"DGX Bonded",   "cal":0.416,"wt":400,  "bc_g1":0.290,"bc_g7":0.146,"type":"hunting"},
+    {"id":"h_dgx_500_458", "mfg":"Hornady","series":"DGX Bonded",   "cal":0.458,"wt":500,  "bc_g1":0.330,"bc_g7":0.166,"type":"hunting"},
+    # DGS (Dangerous Game Solid — FMJ follow-up shot on dangerous game)
+    {"id":"h_dgs_300_375", "mfg":"Hornady","series":"DGS",          "cal":0.375,"wt":300,  "bc_g1":0.275,"bc_g7":0.139,"type":"hunting"},
+    {"id":"h_dgs_400_416", "mfg":"Hornady","series":"DGS",          "cal":0.416,"wt":400,  "bc_g1":0.280,"bc_g7":0.141,"type":"hunting"},
+    {"id":"h_dgs_500_458", "mfg":"Hornady","series":"DGS",          "cal":0.458,"wt":500,  "bc_g1":0.310,"bc_g7":0.156,"type":"hunting"},
+    # FMJ (practice / target)
+    {"id":"h_fmj_55_224",  "mfg":"Hornady","series":"FMJ",          "cal":0.224,"wt":55,   "bc_g1":0.235,"bc_g7":0.118,"type":"match"},
+    {"id":"h_fmj_150_308", "mfg":"Hornady","series":"FMJ",          "cal":0.308,"wt":150,  "bc_g1":0.338,"bc_g7":0.171,"type":"match"},
+    {"id":"h_fmj_174_308", "mfg":"Hornady","series":"FMJ",          "cal":0.308,"wt":174,  "bc_g1":0.484,"bc_g7":0.244,"type":"match"},
+
+    # ════════════════════════════════════════════════════════════════
+    # SIERRA — ProHunter SP + GameKing .338/.375
+    # (ProHunter is the affordable go-to hunting bullet in SA)
+    # ════════════════════════════════════════════════════════════════
+    # ProHunter (soft-point — widely available, good terminal performance)
+    {"id":"s_ph_70_243",   "mfg":"Sierra", "series":"ProHunter",    "cal":0.243,"wt":70,   "bc_g1":0.276,"bc_g7":0.139,"type":"hunting"},
+    {"id":"s_ph_85_243",   "mfg":"Sierra", "series":"ProHunter",    "cal":0.243,"wt":85,   "bc_g1":0.338,"bc_g7":0.171,"type":"hunting"},
+    {"id":"s_ph_100_243",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.243,"wt":100,  "bc_g1":0.400,"bc_g7":0.202,"type":"hunting"},
+    {"id":"s_ph_120_264",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.264,"wt":120,  "bc_g1":0.421,"bc_g7":0.212,"type":"hunting"},
+    {"id":"s_ph_140_264",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.264,"wt":140,  "bc_g1":0.509,"bc_g7":0.257,"type":"hunting"},
+    {"id":"s_ph_130_277",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.277,"wt":130,  "bc_g1":0.393,"bc_g7":0.198,"type":"hunting"},
+    {"id":"s_ph_150_277",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.277,"wt":150,  "bc_g1":0.450,"bc_g7":0.227,"type":"hunting"},
+    {"id":"s_ph_150_308",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.308,"wt":150,  "bc_g1":0.360,"bc_g7":0.182,"type":"hunting"},
+    {"id":"s_ph_165_308",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.308,"wt":165,  "bc_g1":0.405,"bc_g7":0.204,"type":"hunting"},
+    {"id":"s_ph_180_308",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.308,"wt":180,  "bc_g1":0.452,"bc_g7":0.228,"type":"hunting"},
+    {"id":"s_ph_200_308",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.308,"wt":200,  "bc_g1":0.485,"bc_g7":0.245,"type":"hunting"},
+    {"id":"s_ph_300_375",  "mfg":"Sierra", "series":"ProHunter",    "cal":0.375,"wt":300,  "bc_g1":0.394,"bc_g7":0.199,"type":"hunting"},
+    # GameKing — .338 caliber (missing from main block)
+    {"id":"s_gk_215_338",  "mfg":"Sierra", "series":"GameKing",     "cal":0.338,"wt":215,  "bc_g1":0.476,"bc_g7":0.240,"type":"hunting"},
+    {"id":"s_gk_225_338",  "mfg":"Sierra", "series":"GameKing",     "cal":0.338,"wt":225,  "bc_g1":0.519,"bc_g7":0.262,"type":"hunting"},
+    {"id":"s_gk_250_338",  "mfg":"Sierra", "series":"GameKing",     "cal":0.338,"wt":250,  "bc_g1":0.567,"bc_g7":0.286,"type":"hunting"},
+
+    # ════════════════════════════════════════════════════════════════
+    # BARNES — TSX (original lead-free solid copper; no polymer tip)
+    # Widely used in SA where lead-free bullets are preferred near
+    # water sources; proven track record on buffalo and plains game
+    # ════════════════════════════════════════════════════════════════
+    {"id":"br_tsx_165_308", "mfg":"Barnes","series":"TSX",          "cal":0.308,"wt":165,  "bc_g1":0.397,"bc_g7":0.200,"type":"hunting"},
+    {"id":"br_tsx_180_308", "mfg":"Barnes","series":"TSX",          "cal":0.308,"wt":180,  "bc_g1":0.430,"bc_g7":0.217,"type":"hunting"},
+    {"id":"br_tsx_270_375", "mfg":"Barnes","series":"TSX",          "cal":0.375,"wt":270,  "bc_g1":0.345,"bc_g7":0.174,"type":"hunting"},
+    {"id":"br_tsx_300_375", "mfg":"Barnes","series":"TSX",          "cal":0.375,"wt":300,  "bc_g1":0.398,"bc_g7":0.201,"type":"hunting"},
+    {"id":"br_tsx_400_416", "mfg":"Barnes","series":"TSX",          "cal":0.416,"wt":400,  "bc_g1":0.340,"bc_g7":0.171,"type":"hunting"},
+    {"id":"br_tsx_500_458", "mfg":"Barnes","series":"TSX",          "cal":0.458,"wt":500,  "bc_g1":0.390,"bc_g7":0.197,"type":"hunting"},
+
+    # ════════════════════════════════════════════════════════════════
+    # WOODLEIGH (Australian — the go-to dangerous-game bullet in
+    # southern Africa; used on buffalo, lion, leopard, elephant)
+    # ════════════════════════════════════════════════════════════════
+    # Weldcore Protected Point (PP) — controlled expanding
+    {"id":"wl_pp_250_366",  "mfg":"Woodleigh","series":"Weldcore PP",  "cal":0.366,"wt":250,  "bc_g1":0.338,"bc_g7":0.170,"type":"hunting"},
+    {"id":"wl_pp_286_366",  "mfg":"Woodleigh","series":"Weldcore PP",  "cal":0.366,"wt":286,  "bc_g1":0.362,"bc_g7":0.183,"type":"hunting"},
+    {"id":"wl_pp_235_375",  "mfg":"Woodleigh","series":"Weldcore PP",  "cal":0.375,"wt":235,  "bc_g1":0.280,"bc_g7":0.141,"type":"hunting"},
+    {"id":"wl_pp_270_375",  "mfg":"Woodleigh","series":"Weldcore PP",  "cal":0.375,"wt":270,  "bc_g1":0.312,"bc_g7":0.157,"type":"hunting"},
+    {"id":"wl_pp_300_375",  "mfg":"Woodleigh","series":"Weldcore PP",  "cal":0.375,"wt":300,  "bc_g1":0.350,"bc_g7":0.176,"type":"hunting"},
+    {"id":"wl_pp_400_416",  "mfg":"Woodleigh","series":"Weldcore PP",  "cal":0.416,"wt":400,  "bc_g1":0.295,"bc_g7":0.149,"type":"hunting"},
+    {"id":"wl_pp_400_458",  "mfg":"Woodleigh","series":"Weldcore PP",  "cal":0.458,"wt":400,  "bc_g1":0.228,"bc_g7":0.115,"type":"hunting"},
+    {"id":"wl_pp_500_458",  "mfg":"Woodleigh","series":"Weldcore PP",  "cal":0.458,"wt":500,  "bc_g1":0.295,"bc_g7":0.149,"type":"hunting"},
+    # Hydro Solid (FMJ-type — follow-up shots on dangerous game)
+    {"id":"wl_hs_286_366",  "mfg":"Woodleigh","series":"Hydro Solid",  "cal":0.366,"wt":286,  "bc_g1":0.325,"bc_g7":0.164,"type":"hunting"},
+    {"id":"wl_hs_300_375",  "mfg":"Woodleigh","series":"Hydro Solid",  "cal":0.375,"wt":300,  "bc_g1":0.260,"bc_g7":0.131,"type":"hunting"},
+    {"id":"wl_hs_400_416",  "mfg":"Woodleigh","series":"Hydro Solid",  "cal":0.416,"wt":400,  "bc_g1":0.280,"bc_g7":0.141,"type":"hunting"},
+    {"id":"wl_hs_500_458",  "mfg":"Woodleigh","series":"Hydro Solid",  "cal":0.458,"wt":500,  "bc_g1":0.270,"bc_g7":0.136,"type":"hunting"},
+
+    # ════════════════════════════════════════════════════════════════
+    # SWIFT SCIROCCO II (bonded polymer-tip; exceptional long-range
+    # terminal performance — popular choice for SA plains game)
+    # ════════════════════════════════════════════════════════════════
+    {"id":"sw_sc_90_243",   "mfg":"Swift",  "series":"Scirocco II",  "cal":0.243,"wt":90,   "bc_g1":0.385,"bc_g7":0.194,"type":"hunting"},
+    {"id":"sw_sc_130_264",  "mfg":"Swift",  "series":"Scirocco II",  "cal":0.264,"wt":130,  "bc_g1":0.571,"bc_g7":0.288,"type":"hunting"},
+    {"id":"sw_sc_130_277",  "mfg":"Swift",  "series":"Scirocco II",  "cal":0.277,"wt":130,  "bc_g1":0.475,"bc_g7":0.239,"type":"hunting"},
+    {"id":"sw_sc_150_277",  "mfg":"Swift",  "series":"Scirocco II",  "cal":0.277,"wt":150,  "bc_g1":0.520,"bc_g7":0.262,"type":"hunting"},
+    {"id":"sw_sc_150_284",  "mfg":"Swift",  "series":"Scirocco II",  "cal":0.284,"wt":150,  "bc_g1":0.543,"bc_g7":0.274,"type":"hunting"},
+    {"id":"sw_sc_175_284",  "mfg":"Swift",  "series":"Scirocco II",  "cal":0.284,"wt":175,  "bc_g1":0.629,"bc_g7":0.317,"type":"hunting"},
+    {"id":"sw_sc_150_308",  "mfg":"Swift",  "series":"Scirocco II",  "cal":0.308,"wt":150,  "bc_g1":0.435,"bc_g7":0.219,"type":"hunting"},
+    {"id":"sw_sc_165_308",  "mfg":"Swift",  "series":"Scirocco II",  "cal":0.308,"wt":165,  "bc_g1":0.471,"bc_g7":0.237,"type":"hunting"},
+    {"id":"sw_sc_180_308",  "mfg":"Swift",  "series":"Scirocco II",  "cal":0.308,"wt":180,  "bc_g1":0.520,"bc_g7":0.262,"type":"hunting"},
+    {"id":"sw_sc_250_338",  "mfg":"Swift",  "series":"Scirocco II",  "cal":0.338,"wt":250,  "bc_g1":0.660,"bc_g7":0.333,"type":"hunting"},
+
+    # ════════════════════════════════════════════════════════════════
+    # NORMA — Oryx (bonded SP) + Bondstrike (LR hunting)
+    # Norma Oryx is widely available in SA and extremely popular for
+    # kudu, gemsbok, wildebeest; Bondstrike for long-range plains game
+    # ════════════════════════════════════════════════════════════════
+    # Oryx (bonded soft-point — reliable expansion on game at all ranges)
+    {"id":"nr_oryx_100_243","mfg":"Norma", "series":"Oryx",          "cal":0.243,"wt":100,  "bc_g1":0.356,"bc_g7":0.179,"type":"hunting"},
+    {"id":"nr_oryx_129_264","mfg":"Norma", "series":"Oryx",          "cal":0.264,"wt":129,  "bc_g1":0.436,"bc_g7":0.220,"type":"hunting"},
+    {"id":"nr_oryx_143_264","mfg":"Norma", "series":"Oryx",          "cal":0.264,"wt":143,  "bc_g1":0.472,"bc_g7":0.238,"type":"hunting"},
+    {"id":"nr_oryx_130_277","mfg":"Norma", "series":"Oryx",          "cal":0.277,"wt":130,  "bc_g1":0.412,"bc_g7":0.208,"type":"hunting"},
+    {"id":"nr_oryx_140_284","mfg":"Norma", "series":"Oryx",          "cal":0.284,"wt":140,  "bc_g1":0.432,"bc_g7":0.218,"type":"hunting"},
+    {"id":"nr_oryx_156_284","mfg":"Norma", "series":"Oryx",          "cal":0.284,"wt":156,  "bc_g1":0.448,"bc_g7":0.226,"type":"hunting"},
+    {"id":"nr_oryx_170_284","mfg":"Norma", "series":"Oryx",          "cal":0.284,"wt":170,  "bc_g1":0.490,"bc_g7":0.247,"type":"hunting"},
+    {"id":"nr_oryx_165_308","mfg":"Norma", "series":"Oryx",          "cal":0.308,"wt":165,  "bc_g1":0.434,"bc_g7":0.219,"type":"hunting"},
+    {"id":"nr_oryx_180_308","mfg":"Norma", "series":"Oryx",          "cal":0.308,"wt":180,  "bc_g1":0.472,"bc_g7":0.238,"type":"hunting"},
+    {"id":"nr_oryx_200_308","mfg":"Norma", "series":"Oryx",          "cal":0.308,"wt":200,  "bc_g1":0.524,"bc_g7":0.264,"type":"hunting"},
+    {"id":"nr_oryx_250_338","mfg":"Norma", "series":"Oryx",          "cal":0.338,"wt":250,  "bc_g1":0.595,"bc_g7":0.300,"type":"hunting"},
+    {"id":"nr_oryx_300_375","mfg":"Norma", "series":"Oryx",          "cal":0.375,"wt":300,  "bc_g1":0.385,"bc_g7":0.194,"type":"hunting"},
+    # Bondstrike (long-range polymer-tip bonded — Doppler-verified BCs)
+    {"id":"nr_bs_143_264",  "mfg":"Norma", "series":"Bondstrike",    "cal":0.264,"wt":143,  "bc_g1":0.697,"bc_g7":0.351,"type":"hunting"},
+    {"id":"nr_bs_170_284",  "mfg":"Norma", "series":"Bondstrike",    "cal":0.284,"wt":170,  "bc_g1":0.718,"bc_g7":0.362,"type":"hunting"},
+    {"id":"nr_bs_180_308",  "mfg":"Norma", "series":"Bondstrike",    "cal":0.308,"wt":180,  "bc_g1":0.658,"bc_g7":0.332,"type":"hunting"},
+    {"id":"nr_bs_300_338",  "mfg":"Norma", "series":"Bondstrike",    "cal":0.338,"wt":300,  "bc_g1":0.819,"bc_g7":0.413,"type":"hunting"},
+
+    # ════════════════════════════════════════════════════════════════
+    # PEREGRINE (South African manufacturer — lead-free monolithic)
+    # PlainsMaster (VRG-4): polymer-tip expanding for plains game
+    # BushMaster (VRG-3): solid penetrator for dangerous game
+    # BCs estimated from published velocity/drop tables
+    # ════════════════════════════════════════════════════════════════
+    # PlainsMaster — all-purpose hunting, polymer tip, deep penetration
+    {"id":"pg_pm_107_264",  "mfg":"Peregrine","series":"PlainsMaster","cal":0.264,"wt":107, "bc_g1":0.490,"bc_g7":0.247,"type":"hunting"},
+    {"id":"pg_pm_140_284",  "mfg":"Peregrine","series":"PlainsMaster","cal":0.284,"wt":140, "bc_g1":0.530,"bc_g7":0.267,"type":"hunting"},
+    {"id":"pg_pm_150_308",  "mfg":"Peregrine","series":"PlainsMaster","cal":0.308,"wt":150, "bc_g1":0.540,"bc_g7":0.272,"type":"hunting"},
+    {"id":"pg_pm_168_308",  "mfg":"Peregrine","series":"PlainsMaster","cal":0.308,"wt":168, "bc_g1":0.595,"bc_g7":0.300,"type":"hunting"},
+    {"id":"pg_pm_270_366",  "mfg":"Peregrine","series":"PlainsMaster","cal":0.366,"wt":270, "bc_g1":0.490,"bc_g7":0.247,"type":"hunting"},
+    {"id":"pg_pm_300_375",  "mfg":"Peregrine","series":"PlainsMaster","cal":0.375,"wt":300, "bc_g1":0.420,"bc_g7":0.212,"type":"hunting"},
+    # BushMaster — solid copper dangerous-game penetrator
+    {"id":"pg_bm_180_308",  "mfg":"Peregrine","series":"BushMaster",  "cal":0.308,"wt":180, "bc_g1":0.420,"bc_g7":0.212,"type":"hunting"},
+    {"id":"pg_bm_286_366",  "mfg":"Peregrine","series":"BushMaster",  "cal":0.366,"wt":286, "bc_g1":0.400,"bc_g7":0.202,"type":"hunting"},
+    {"id":"pg_bm_300_375",  "mfg":"Peregrine","series":"BushMaster",  "cal":0.375,"wt":300, "bc_g1":0.370,"bc_g7":0.187,"type":"hunting"},
+    {"id":"pg_bm_400_416",  "mfg":"Peregrine","series":"BushMaster",  "cal":0.416,"wt":400, "bc_g1":0.340,"bc_g7":0.171,"type":"hunting"},
 ]
 
 # ── Powder database ─────────────────────────────────────────────────────────
@@ -304,16 +472,21 @@ POWDERS = [
     # Vihtavuori N-series   ≈ 0.0008 (low-moderate)
     # IMR / Alliant RL       ≈ 0.0013 (moderate)
     # Ball / non-Extreme     ≈ 0.0018 (higher sensitivity)
+    # Somchem (extruded)     ≈ 0.0015 (heat-sensitive per manufacturer notes)
+    # Somchem (ball)         ≈ 0.0018
     # RL26 is specifically temp-insensitive ≈ 0.0005
     # Very fast rifle
     {"id":"n130",       "name":"N130",         "mfg":"Vihtavuori", "burn_rate_index":76, "energy":3.72, "pressure_exp":0.82, "temp_coeff":0.0008},
     {"id":"h4198",      "name":"H4198",        "mfg":"Hodgdon",    "burn_rate_index":72, "energy":3.75, "pressure_exp":0.82, "temp_coeff":0.0015},
     {"id":"imr4198",    "name":"IMR 4198",     "mfg":"IMR",        "burn_rate_index":70, "energy":3.74, "pressure_exp":0.82, "temp_coeff":0.0013},
+    {"id":"s321",       "name":"S321",         "mfg":"Somchem",    "burn_rate_index":71, "energy":3.75, "pressure_exp":0.82, "temp_coeff":0.0018},  # ball; ≈ AA2230/H4198
+    {"id":"s265",       "name":"S265",         "mfg":"Somchem",    "burn_rate_index":70, "energy":3.74, "pressure_exp":0.82, "temp_coeff":0.0015},  # extruded; ≈ H4198/H4227
     {"id":"rl7",        "name":"Reloder 7",    "mfg":"Alliant",    "burn_rate_index":68, "energy":3.73, "pressure_exp":0.81, "temp_coeff":0.0013},
     {"id":"n133",       "name":"N133",         "mfg":"Vihtavuori", "burn_rate_index":71, "energy":3.73, "pressure_exp":0.82, "temp_coeff":0.0008},
     # Fast rifle
     {"id":"h322",       "name":"H322",         "mfg":"Hodgdon",    "burn_rate_index":65, "energy":3.75, "pressure_exp":0.80, "temp_coeff":0.0005},
     {"id":"imr3031",    "name":"IMR 3031",     "mfg":"IMR",        "burn_rate_index":63, "energy":3.76, "pressure_exp":0.80, "temp_coeff":0.0013},
+    {"id":"s335",       "name":"S335",         "mfg":"Somchem",    "burn_rate_index":63, "energy":3.76, "pressure_exp":0.80, "temp_coeff":0.0015},  # extruded; ≈ IMR 3031
     {"id":"rl10x",      "name":"Reloder 10X",  "mfg":"Alliant",    "burn_rate_index":64, "energy":3.75, "pressure_exp":0.80, "temp_coeff":0.0013},
     {"id":"n135",       "name":"N135",         "mfg":"Vihtavuori", "burn_rate_index":66, "energy":3.75, "pressure_exp":0.80, "temp_coeff":0.0008},
     {"id":"blc2",       "name":"BL-C(2)",      "mfg":"Hodgdon",    "burn_rate_index":62, "energy":3.77, "pressure_exp":0.80, "temp_coeff":0.0018},
@@ -321,6 +494,7 @@ POWDERS = [
     # Medium-fast rifle
     {"id":"imr4895",    "name":"IMR 4895",     "mfg":"IMR",        "burn_rate_index":57, "energy":3.79, "pressure_exp":0.79, "temp_coeff":0.0013},
     {"id":"h4895",      "name":"H4895",        "mfg":"Hodgdon",    "burn_rate_index":56, "energy":3.79, "pressure_exp":0.79, "temp_coeff":0.0005},
+    {"id":"s341",       "name":"S341",         "mfg":"Somchem",    "burn_rate_index":57, "energy":3.79, "pressure_exp":0.79, "temp_coeff":0.0018},  # ball; ≈ IMR 4895 / W748
     {"id":"varget",     "name":"Varget",       "mfg":"Hodgdon",    "burn_rate_index":54, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0005},
     {"id":"rl15",       "name":"Reloder 15",   "mfg":"Alliant",    "burn_rate_index":53, "energy":3.80, "pressure_exp":0.78, "temp_coeff":0.0013},
     {"id":"imr4064",    "name":"IMR 4064",     "mfg":"IMR",        "burn_rate_index":55, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0013},
@@ -329,14 +503,17 @@ POWDERS = [
     {"id":"ramshot_big","name":"Big Game",     "mfg":"Ramshot",    "burn_rate_index":53, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0015},
     # Medium rifle
     {"id":"imr4320",    "name":"IMR 4320",     "mfg":"IMR",        "burn_rate_index":50, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0013},
+    {"id":"s355",       "name":"S355",         "mfg":"Somchem",    "burn_rate_index":50, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0015},  # extruded; between S341 and S365
     {"id":"h380",       "name":"H380",         "mfg":"Hodgdon",    "burn_rate_index":49, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0018},
     {"id":"n150",       "name":"N150",         "mfg":"Vihtavuori", "burn_rate_index":48, "energy":3.82, "pressure_exp":0.78, "temp_coeff":0.0008},
     {"id":"rl17",       "name":"Reloder 17",   "mfg":"Alliant",    "burn_rate_index":47, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0013},
+    {"id":"s361",       "name":"S361",         "mfg":"Somchem",    "burn_rate_index":45, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0018},  # ball; between S355 and S365
     {"id":"imr4166",    "name":"IMR 4166",     "mfg":"IMR",        "burn_rate_index":46, "energy":3.82, "pressure_exp":0.77, "temp_coeff":0.0013},
     {"id":"norma202",   "name":"Norma 202",    "mfg":"Norma",      "burn_rate_index":48, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0015},
     # Medium-slow rifle
     {"id":"imr4350",    "name":"IMR 4350",     "mfg":"IMR",        "burn_rate_index":42, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0013},
     {"id":"h4350",      "name":"H4350",        "mfg":"Hodgdon",    "burn_rate_index":41, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0005},
+    {"id":"s365",       "name":"S365",         "mfg":"Somchem",    "burn_rate_index":41, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0015},  # extruded; ≈ H4350 (nearly identical burn rate)
     {"id":"rl19",       "name":"Reloder 19",   "mfg":"Alliant",    "burn_rate_index":40, "energy":3.84, "pressure_exp":0.77, "temp_coeff":0.0013},
     {"id":"imr4451",    "name":"IMR 4451",     "mfg":"IMR",        "burn_rate_index":39, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0013},
     {"id":"n160",       "name":"N160",         "mfg":"Vihtavuori", "burn_rate_index":38, "energy":3.84, "pressure_exp":0.76, "temp_coeff":0.0008},
@@ -347,6 +524,7 @@ POWDERS = [
     {"id":"imr4831",    "name":"IMR 4831",     "mfg":"IMR",        "burn_rate_index":35, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0013},
     {"id":"h4831",      "name":"H4831",        "mfg":"Hodgdon",    "burn_rate_index":34, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0005},
     {"id":"h4831sc",    "name":"H4831SC",      "mfg":"Hodgdon",    "burn_rate_index":34, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0005},
+    {"id":"s385",       "name":"S385",         "mfg":"Somchem",    "burn_rate_index":34, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0015},  # extruded; ≈ Norma MRP — large magnum cartridges
     {"id":"rl23",       "name":"Reloder 23",   "mfg":"Alliant",    "burn_rate_index":33, "energy":3.86, "pressure_exp":0.76, "temp_coeff":0.0013},
     {"id":"n165",       "name":"N165",         "mfg":"Vihtavuori", "burn_rate_index":32, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0008},
     {"id":"norma_mrp",  "name":"MRP",          "mfg":"Norma",      "burn_rate_index":34, "energy":3.84, "pressure_exp":0.76, "temp_coeff":0.0015},
@@ -369,6 +547,9 @@ POWDERS = [
 
 # ── Cartridge database ───────────────────────────────────────────────────────
 CARTRIDGES = [
+    {"id":"17hornet",  "name":".17 Hornet",            "bore_diameter":0.172, "case_capacity":11.5,  "max_pressure":50000, "nominal_coal":1.723, "typical_bullets":[15,20,25]},
+    {"id":"17fireball","name":".17 Remington Fireball", "bore_diameter":0.172, "case_capacity":13.5,  "max_pressure":62000, "nominal_coal":1.830, "typical_bullets":[20,25]},
+    {"id":"17rem",     "name":".17 Remington",         "bore_diameter":0.172, "case_capacity":24.0,  "max_pressure":52000, "nominal_coal":2.150, "typical_bullets":[20,25]},
     {"id":"204ruger",  "name":".204 Ruger",            "bore_diameter":0.204, "case_capacity":31.0,  "max_pressure":62000, "nominal_coal":2.260, "typical_bullets":[32,40,45]},
     {"id":"22hornet",  "name":".22 Hornet",            "bore_diameter":0.224, "case_capacity":12.0,  "max_pressure":43000, "nominal_coal":1.723, "typical_bullets":[35,40,45,55]},
     {"id":"222rem",    "name":".222 Remington",        "bore_diameter":0.224, "case_capacity":22.3,  "max_pressure":52000, "nominal_coal":2.130, "typical_bullets":[40,50,52,55]},
@@ -416,6 +597,9 @@ CARTRIDGES = [
     {"id":"458socom",  "name":".458 SOCOM",            "bore_diameter":0.458, "case_capacity":56.0,  "max_pressure":35000, "nominal_coal":2.260, "typical_bullets":[250,300,350,405]},
     {"id":"68spc",     "name":"6.8 SPC",               "bore_diameter":0.277, "case_capacity":34.8,  "max_pressure":55000, "nominal_coal":2.260, "typical_bullets":[85,90,110,115,120]},
     {"id":"350legend", "name":".350 Legend",           "bore_diameter":0.357, "case_capacity":36.5,  "max_pressure":55000, "nominal_coal":2.260, "typical_bullets":[147,160,170,180]},
+    # ── African / South African calibres ────────────────────────────
+    {"id":"93x62",    "name":"9.3x62mm",               "bore_diameter":0.366, "case_capacity":75.0,  "max_pressure":56565, "nominal_coal":3.290, "typical_bullets":[232,250,270,286,300]},
+    {"id":"458winmag","name":".458 Winchester Magnum",  "bore_diameter":0.458, "case_capacity":94.5,  "max_pressure":62366, "nominal_coal":3.340, "typical_bullets":[400,465,500]},
 ]
 
 # ── Node analysis ────────────────────────────────────────────────────────────
@@ -429,14 +613,14 @@ NODE_MULTIPLIERS = [
 ]
 NODE_TOLERANCE_MS = 0.025   # ±ms to be considered "on" a node
 
-def calculate_nodes(barrel_length_in):
+def calculate_nodes(barrel_length_in, cal_factor=1.0):
     """Return list of 10 node barrel-time values in ms."""
-    t1 = NODE_T1_COEFF * barrel_length_in
+    t1 = NODE_T1_COEFF * barrel_length_in * cal_factor
     return [round(t1 * m, 4) for m in NODE_MULTIPLIERS]
 
-def node_analysis(barrel_time_ms, barrel_length_in):
+def node_analysis(barrel_time_ms, barrel_length_in, cal_factor=1.0):
     """Find nearest node and return structured result."""
-    nodes = calculate_nodes(barrel_length_in)
+    nodes = calculate_nodes(barrel_length_in, cal_factor)
     deltas = [barrel_time_ms - n for n in nodes]
     abs_d  = [abs(d) for d in deltas]
     idx    = abs_d.index(min(abs_d))
@@ -517,7 +701,7 @@ def calc_node_window(barrel_time_ms, mv_fps):
 def simulate(cartridge_id, bullet_weight_gr, powder_id, charge_weight_gr, barrel_length_in,
              loaded_coal=None, rifle_max_oal=None, temperature_f=70.0, case_capacity_gr=None,
              twist_rate_in=None, bc_g7=None, velocity_sd=None, analysis_range_m=100,
-             bullet_type='match'):
+             bullet_type='match', node_cal_factor=1.0):
     cart = next((c for c in CARTRIDGES if c["id"] == cartridge_id), None)
     pwd  = next((p for p in POWDERS   if p["id"] == powder_id),    None)
     if not cart or not pwd:
@@ -634,7 +818,7 @@ def simulate(cartridge_id, bullet_weight_gr, powder_id, charge_weight_gr, barrel
         "adjusted_case_capacity":   round(adj_capacity, 1),
         "temperature_f":            round(temperature_f, 1),
         "temp_sensitivity":         pwd.get("temp_coeff", 0.0012),
-        **node_analysis(round(t * 1000, 3), barrel_length_in),
+        **node_analysis(round(t * 1000, 3), barrel_length_in, node_cal_factor),
         **_precision_metrics(mv_fps, round(t * 1000, 3), cart["bore_diameter"],
                              bullet_weight_gr, twist_rate_in, bc_g7,
                              velocity_sd, analysis_range_m, bullet_type),
@@ -714,6 +898,7 @@ def api_simulate():
         velocity_sd      = float(d["velocity_sd"])       if d.get("velocity_sd")       else None
         analysis_range_m = float(d["analysis_range_m"])  if d.get("analysis_range_m")  else 100.0
         bullet_type      = d.get("bullet_type", "match")
+        node_cal_factor  = float(d["node_cal_factor"])   if d.get("node_cal_factor")   else 1.0
         result = simulate(
             cartridge_id    = d["cartridge_id"],
             bullet_weight_gr= float(d["bullet_weight"]),
@@ -729,6 +914,7 @@ def api_simulate():
             velocity_sd     = velocity_sd,
             analysis_range_m= analysis_range_m,
             bullet_type     = bullet_type,
+            node_cal_factor = node_cal_factor,
         )
     except (KeyError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
@@ -746,10 +932,207 @@ def api_nodes():
         if measured_mv_fps <= 0:
             return jsonify({"error": "Measured velocity must be > 0"}), 400
         # Scale simulated barrel time by velocity ratio (faster bullet = shorter barrel time)
+        node_cal_factor  = float(d["node_cal_factor"]) if d.get("node_cal_factor") else 1.0
         adjusted_bt_ms = sim_bt_ms * (sim_mv_fps / measured_mv_fps)
-        result = node_analysis(adjusted_bt_ms, barrel_length_in)
+        result = node_analysis(adjusted_bt_ms, barrel_length_in, node_cal_factor)
         result["adjusted_barrel_time_ms"] = round(adjusted_bt_ms, 3)
         return jsonify(result)
+    except (KeyError, ValueError) as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route("/api/calibrate_nodes", methods=["POST"])
+def api_calibrate_nodes():
+    """Back-calculate real barrel times from a chrono speed ladder and fit T1."""
+    d = request.get_json(force=True)
+    try:
+        barrel_in   = float(d["barrel_length"])
+        chrono      = d["chrono_data"]          # [{charge, fps}, …]
+        if len(chrono) < 3:
+            return jsonify({"error": "Need at least 3 charge/velocity pairs"}), 400
+
+        chrono = sorted(chrono, key=lambda x: float(x["charge"]))
+
+        # Simulate each chrono point to get barrel time
+        loaded_coal      = float(d["coal"])              if d.get("coal")              else None
+        rifle_max_oal    = float(d["rifle_max_oal"])     if d.get("rifle_max_oal")     else None
+        temperature_f    = float(d["temperature_f"])     if d.get("temperature_f")     else 70.0
+        case_capacity_gr = float(d["case_capacity_gr"])  if d.get("case_capacity_gr")  else None
+
+        pts = []
+        for pt in chrono:
+            r = simulate(
+                cartridge_id     = d["cartridge_id"],
+                bullet_weight_gr = float(d["bullet_weight"]),
+                powder_id        = d["powder_id"],
+                charge_weight_gr = float(pt["charge"]),
+                barrel_length_in = barrel_in,
+                loaded_coal      = loaded_coal,
+                rifle_max_oal    = rifle_max_oal,
+                temperature_f    = temperature_f,
+                case_capacity_gr = case_capacity_gr,
+            )
+            if "error" in r:
+                continue
+            real_fps = float(pt["fps"])
+            sim_fps  = r["muzzle_velocity_fps"]
+            sim_bt   = r["barrel_time_ms"]
+            # BT scales inversely with velocity
+            real_bt  = sim_bt * (sim_fps / real_fps)
+            pts.append({
+                "charge":  float(pt["charge"]),
+                "real_fps": real_fps,
+                "sim_fps":  sim_fps,
+                "sim_bt":   sim_bt,
+                "real_bt":  round(real_bt, 4),
+            })
+
+        if len(pts) < 3:
+            return jsonify({"error": "Simulation failed for most points"}), 400
+
+        # Velocity sensitivity (fps per grain) — plateau = low sensitivity
+        for i, p in enumerate(pts):
+            if i == 0:
+                p["sens"] = None
+            else:
+                dc = pts[i]["charge"] - pts[i-1]["charge"]
+                p["sens"] = abs(pts[i]["real_fps"] - pts[i-1]["real_fps"]) / dc if dc > 0 else None
+
+        sens_vals = [p["sens"] for p in pts if p["sens"] is not None]
+        median_s  = sorted(sens_vals)[len(sens_vals) // 2]
+        plateau_thr = median_s * 0.65   # bottom 35% of sensitivity = plateau
+
+        default_nodes = calculate_nodes(barrel_in)
+
+        # For each point, find nearest default node and check if it's a plateau
+        t1_fits = []
+        for p in pts:
+            deltas    = [abs(p["real_bt"] - n) for n in default_nodes]
+            near_idx  = deltas.index(min(deltas))
+            dist      = deltas[near_idx]
+            is_plateau = p["sens"] is not None and p["sens"] < plateau_thr
+            p["nearest_node"] = near_idx + 1
+            p["dist_ms"]      = round(dist, 4)
+            p["is_plateau"]   = is_plateau
+
+            if is_plateau and dist < 0.080:
+                t1_est = p["real_bt"] / (NODE_MULTIPLIERS[near_idx] * barrel_in)
+                t1_fits.append({
+                    "charge": p["charge"],
+                    "node":   near_idx + 1,
+                    "t1":     t1_est,
+                    "weight": 1.0 / (dist + 0.001),
+                })
+
+        # Fallback: use all points near a node if no plateaus found
+        if not t1_fits:
+            for p in pts:
+                if p["dist_ms"] < 0.055:
+                    t1_est = p["real_bt"] / (NODE_MULTIPLIERS[p["nearest_node"] - 1] * barrel_in)
+                    t1_fits.append({
+                        "charge": p["charge"],
+                        "node":   p["nearest_node"],
+                        "t1":     t1_est,
+                        "weight": 1.0 / (p["dist_ms"] + 0.001),
+                    })
+
+        if not t1_fits:
+            return jsonify({
+                "error": "No data points close enough to theoretical nodes — "
+                         "try adding more charges covering the flat velocity regions",
+                "sim_results": pts,
+            }), 400
+
+        total_w      = sum(e["weight"] for e in t1_fits)
+        t1_cal       = sum(e["t1"] * e["weight"] for e in t1_fits) / total_w
+        cal_factor   = t1_cal / NODE_T1_COEFF
+        cal_nodes    = [round(t1_cal * m, 4) for m in NODE_MULTIPLIERS]
+
+        return jsonify({
+            "sim_results":      pts,
+            "default_t1":       round(NODE_T1_COEFF, 6),
+            "t1_calibrated":    round(t1_cal, 6),
+            "cal_factor":       round(cal_factor, 5),
+            "calibrated_nodes": cal_nodes,
+            "t1_fits":          t1_fits,
+            "plateau_count":    len(t1_fits),
+        })
+    except (KeyError, ValueError) as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route("/api/calibrate_group_size", methods=["POST"])
+def api_calibrate_group_size():
+    """Back-calculate T1 from a group-size ladder — tightest group identifies the nearest node."""
+    d = request.get_json(force=True)
+    try:
+        barrel_in   = float(d["barrel_length"])
+        group_data  = d["group_data"]          # [{charge, group_mm}, …]
+        if len(group_data) < 3:
+            return jsonify({"error": "Need at least 3 charge/group-size pairs"}), 400
+
+        group_data = sorted(group_data, key=lambda x: float(x["charge"]))
+
+        loaded_coal      = float(d["coal"])              if d.get("coal")              else None
+        rifle_max_oal    = float(d["rifle_max_oal"])     if d.get("rifle_max_oal")     else None
+        temperature_f    = float(d["temperature_f"])     if d.get("temperature_f")     else 70.0
+        case_capacity_gr = float(d["case_capacity_gr"])  if d.get("case_capacity_gr")  else None
+
+        pts = []
+        for pt in group_data:
+            r = simulate(
+                cartridge_id     = d["cartridge_id"],
+                bullet_weight_gr = float(d["bullet_weight"]),
+                powder_id        = d["powder_id"],
+                charge_weight_gr = float(pt["charge"]),
+                barrel_length_in = barrel_in,
+                loaded_coal      = loaded_coal,
+                rifle_max_oal    = rifle_max_oal,
+                temperature_f    = temperature_f,
+                case_capacity_gr = case_capacity_gr,
+            )
+            if "error" in r:
+                continue
+            pts.append({
+                "charge":   float(pt["charge"]),
+                "group_mm": float(pt["group_mm"]),
+                "sim_bt":   round(r["barrel_time_ms"], 4),
+                "sim_fps":  round(r["muzzle_velocity_fps"], 1),
+            })
+
+        if len(pts) < 3:
+            return jsonify({"error": "Simulation failed for most points"}), 400
+
+        # Tightest group = node candidate
+        best = min(pts, key=lambda p: p["group_mm"])
+
+        default_nodes = calculate_nodes(barrel_in)
+
+        # Find nearest default node to the best-charge barrel time
+        deltas   = [abs(best["sim_bt"] - n) for n in default_nodes]
+        near_idx = deltas.index(min(deltas))
+
+        # Back-calculate T1 so that node near_idx lands exactly on best sim_bt
+        t1_cal     = best["sim_bt"] / (NODE_MULTIPLIERS[near_idx] * barrel_in)
+        cal_factor = t1_cal / NODE_T1_COEFF
+        cal_nodes  = [round(t1_cal * m, 4) for m in NODE_MULTIPLIERS]
+
+        # Annotate each point with node proximity at calibrated T1
+        for p in pts:
+            cal_node_times = [t1_cal * m * barrel_in for m in NODE_MULTIPLIERS]
+            cd = [abs(p["sim_bt"] - n) for n in cal_node_times]
+            p["nearest_cal_node"] = cd.index(min(cd)) + 1
+            p["dist_ms"]          = round(min(cd), 4)
+
+        return jsonify({
+            "sim_results":      pts,
+            "default_t1":       round(NODE_T1_COEFF, 6),
+            "t1_calibrated":    round(t1_cal, 6),
+            "cal_factor":       round(cal_factor, 5),
+            "calibrated_nodes": cal_nodes,
+            "identified_node":  near_idx + 1,
+            "node_charge":      best["charge"],
+            "node_group_mm":    best["group_mm"],
+            "node_sim_bt":      best["sim_bt"],
+        })
     except (KeyError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
 
