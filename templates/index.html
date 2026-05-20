@@ -357,22 +357,23 @@
           <div class="card panel-card">
             <div class="card-body p-3">
 
-              <div class="section-header mb-2">NODE CALIBRATION — SPEED LADDER</div>
+              <div class="section-header mb-2">NODE CALIBRATION — COMBINED LADDER</div>
 
               <!-- Stored calibration badge -->
               <div id="node-cal-result" style="display:none;background:var(--bg);border:1px solid rgba(34,197,94,0.3);border-radius:5px;padding:7px 10px;margin-bottom:8px"></div>
 
               <div style="font-size:0.75rem;color:var(--text);margin-bottom:6px">
-                Paste your speed ladder (charge + velocity per line). The app will back-calculate real barrel times,
-                identify velocity plateaus, and fit T₁ for your specific barrel.
+                Paste your ladder — <strong>2 columns</strong> (charge + fps) or <strong>3 columns</strong> (charge + fps + group&nbsp;mm).
+                Velocity corrects barrel time; group size weights each point — tighter group = stronger node signal.
+                Use whichever data you have; both together gives the best fit.
               </div>
 
               <textarea id="node-cal-input" class="form-control mb-2"
-                rows="5" placeholder="53.0  2892&#10;53.5  2898&#10;54.0  2919&#10;54.5  2968&#10;55.0  2982&#10;55.5  3004&#10;56.0  3030&#10;56.5  3068"
+                rows="6" placeholder="charge  fps   group(mm)&#10;53.0   2892    22&#10;53.5   2898    14&#10;54.0   2919     8&#10;54.5   2968    13&#10;55.0   2982    20&#10;&#10;— or 2 columns (fps only) —&#10;53.0  2892&#10;53.5  2898"
                 style="font-size:0.78rem;font-family:monospace;resize:vertical"></textarea>
 
               <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-lock-cal" onclick="runNodeCalibration()">⟳ Calibrate Nodes</button>
+                <button class="btn btn-lock-cal" onclick="runCombinedCalibration()">⟳ Calibrate Nodes</button>
                 <span id="node-cal-status" style="font-size:0.72rem;color:var(--muted)"></span>
               </div>
 

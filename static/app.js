@@ -158,10 +158,13 @@ function updateNodeGroupBadge() {
   const resetBtn = document.getElementById('node-group-reset-btn');
   if (!badge) return;
   const cal = getNodeCal();
-  if (cal && cal.source === 'group') {
-    const pct   = ((cal.factor - 1) * 100).toFixed(2);
-    const dir   = cal.factor >= 1 ? '+' : '';
-    badge.textContent = `Node cal ×${cal.factor.toFixed(3)}  (${cal.node_group_mm} mm)  ${dir}${pct}%`;
+  if (cal) {
+    const pct = ((cal.factor - 1) * 100).toFixed(2);
+    const dir = cal.factor >= 1 ? '+' : '';
+    const src = cal.source === 'combined' ? 'combined'
+              : cal.source === 'group'    ? `${cal.node_group_mm} mm`
+              : 'speed';
+    badge.textContent = `Node cal ×${cal.factor.toFixed(3)}  (${src})  ${dir}${pct}%`;
     badge.className   = 'cal-badge active';
     if (resetBtn) resetBtn.style.display = '';
   } else {
@@ -861,34 +864,43 @@ function getNodeCal()      { try { return JSON.parse(localStorage.getItem('blNod
 function setNodeCal(c)     { localStorage.setItem('blNodeCal', JSON.stringify(c)); }
 function clearNodeCal()    { localStorage.removeItem('blNodeCal'); }
 
-function parseChronoInput(text) {
+function parseCombinedInput(text) {
   const pts = [];
   for (const line of text.trim().split(/\n/)) {
     const nums = line.match(/[\d.]+/g);
     if (!nums || nums.length < 2) continue;
     const vals = nums.map(parseFloat).filter(v => !isNaN(v));
     if (vals.length < 2) continue;
-    const charge = Math.min(vals[0], vals[1]);
-    const fps    = Math.max(vals[0], vals[1]);
-    if (charge >= 1 && charge <= 250 && fps >= 200 && fps <= 6000)
-      pts.push({ charge, fps });
+    const charge = vals[0];
+    if (charge < 1 || charge > 250) continue;
+    if (vals.length >= 3) {
+      // 3 columns: charge  fps  group_mm
+      const fps      = vals[1];
+      const group_mm = vals[2];
+      if (fps >= 200 && fps <= 6000)
+        pts.push({ charge, fps, group_mm });
+    } else {
+      // 2 columns: charge  fps  (speed-only, backward compat)
+      const fps = Math.max(vals[0], vals[1]);
+      if (fps >= 200 && fps <= 6000)
+        pts.push({ charge, fps });
+    }
   }
   return pts.sort((a, b) => a.charge - b.charge);
 }
 
-async function runNodeCalibration() {
+async function runCombinedCalibration() {
   const text = (document.getElementById('node-cal-input').value || '').trim();
   if (!text) return;
-  const pts = parseChronoInput(text);
+  const pts = parseCombinedInput(text);
   if (pts.length < 3) {
-    document.getElementById('node-cal-status').textContent = '⚠ Need at least 3 charge/velocity pairs.';
+    document.getElementById('node-cal-status').textContent = '⚠ Need at least 3 ladder points.';
     return;
   }
-  const statusEl = document.getElementById('node-cal-status');
+  const statusEl  = document.getElementById('node-cal-status');
+  const hasGroups = pts.some(p => p.group_mm !== undefined);
   statusEl.textContent = '⏳ Running simulation for ' + pts.length + ' points…';
 
-  const bSel = document.getElementById('bullet_select');
-  const bOpt = bSel && bSel.options[bSel.selectedIndex];
   const payload = {
     cartridge_id:     document.getElementById('cartridge').value,
     bullet_weight:    document.getElementById('bullet_weight').value,
@@ -898,11 +910,11 @@ async function runNodeCalibration() {
     rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
     temperature_f:    70,
     case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
-    chrono_data:      pts,
+    ladder_data:      pts,
   };
 
   try {
-    const res  = await fetch('/api/calibrate_nodes', {
+    const res  = await fetch('/api/calibrate_combined', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
@@ -911,12 +923,13 @@ async function runNodeCalibration() {
 
     const barrelIn = parseFloat(document.getElementById('barrel_length').value) || 24;
     setNodeCal({
-      factor:         data.cal_factor,
-      barrel_in:      barrelIn,
-      t1_default:     data.default_t1,
-      t1_calibrated:  data.t1_calibrated,
-      plateau_count:  data.plateau_count,
-      ladder:         data.sim_results.map(r => ({
+      factor:        data.cal_factor,
+      barrel_in:     barrelIn,
+      t1_default:    data.default_t1,
+      t1_calibrated: data.t1_calibrated,
+      plateau_count: data.fit_count,
+      source:        data.has_groups ? 'combined' : 'speed',
+      ladder:        data.sim_results.map(r => ({
         charge:   r.charge,
         sim_fps:  r.sim_fps,
         real_fps: r.real_fps,
@@ -925,6 +938,7 @@ async function runNodeCalibration() {
 
     statusEl.textContent = '';
     renderNodeCalBadge();
+    updateNodeGroupBadge();
     scheduleAutoSim(0);
   } catch (e) {
     statusEl.textContent = 'Network error: ' + e.message;
@@ -942,8 +956,10 @@ function renderNodeCalBadge() {
   const color  = Math.abs(cal.factor - 1) < 0.01 ? 'var(--safe)' : 'var(--caution)';
 
   const sourceNote = cal.source === 'group'
-    ? `Group ladder · Node ${cal.identified_node} at ${cal.node_charge}gr (${cal.node_group_mm.toFixed(1)} mm) · default ${cal.t1_default.toFixed(6)} ms/in`
-    : `Fitted from ${cal.plateau_count} plateau point(s) · default ${cal.t1_default.toFixed(6)} ms/in`;
+    ? `Single-point group lock · Node ${cal.identified_node} at ${cal.node_charge}gr (${cal.node_group_mm.toFixed(1)} mm) · default ${cal.t1_default.toFixed(6)} ms/in`
+    : cal.source === 'combined'
+    ? `Fitted from ${cal.plateau_count} point(s) · velocity + group combined · default ${cal.t1_default.toFixed(6)} ms/in`
+    : `Fitted from ${cal.plateau_count} plateau point(s) · velocity only · default ${cal.t1_default.toFixed(6)} ms/in`;
 
   el.style.display = 'block';
   el.innerHTML = `

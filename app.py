@@ -1136,6 +1136,150 @@ def api_calibrate_group_size():
     except (KeyError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
 
+@app.route("/api/calibrate_combined", methods=["POST"])
+def api_calibrate_combined():
+    """Fit T1 from a combined velocity + group-size ladder.
+
+    Each row can carry fps (velocity correction), group_mm (node confidence), or both.
+    Weighting: velocity-plateau factor × inverse group size × inverse node distance.
+    Falls back gracefully if only one data type is present.
+    """
+    d = request.get_json(force=True)
+    try:
+        barrel_in   = float(d["barrel_length"])
+        ladder      = d["ladder_data"]          # [{charge, fps?, group_mm?}, …]
+        if len(ladder) < 3:
+            return jsonify({"error": "Need at least 3 ladder points"}), 400
+
+        ladder = sorted(ladder, key=lambda x: float(x["charge"]))
+
+        loaded_coal      = float(d["coal"])              if d.get("coal")              else None
+        rifle_max_oal    = float(d["rifle_max_oal"])     if d.get("rifle_max_oal")     else None
+        temperature_f    = float(d["temperature_f"])     if d.get("temperature_f")     else 70.0
+        case_capacity_gr = float(d["case_capacity_gr"])  if d.get("case_capacity_gr")  else None
+
+        pts = []
+        for pt in ladder:
+            r = simulate(
+                cartridge_id     = d["cartridge_id"],
+                bullet_weight_gr = float(d["bullet_weight"]),
+                powder_id        = d["powder_id"],
+                charge_weight_gr = float(pt["charge"]),
+                barrel_length_in = barrel_in,
+                loaded_coal      = loaded_coal,
+                rifle_max_oal    = rifle_max_oal,
+                temperature_f    = temperature_f,
+                case_capacity_gr = case_capacity_gr,
+            )
+            if "error" in r:
+                continue
+            sim_fps = r["muzzle_velocity_fps"]
+            sim_bt  = r["barrel_time_ms"]
+            fps     = float(pt["fps"])      if pt.get("fps")      else None
+            group   = float(pt["group_mm"]) if pt.get("group_mm") else None
+
+            # Velocity-correct barrel time where fps is available
+            real_bt = sim_bt * (sim_fps / fps) if fps else sim_bt
+
+            pts.append({
+                "charge":   float(pt["charge"]),
+                "sim_fps":  round(sim_fps, 1),
+                "real_fps": round(fps, 1) if fps else None,
+                "sim_bt":   round(sim_bt, 4),
+                "real_bt":  round(real_bt, 4),
+                "group_mm": round(group, 1) if group else None,
+            })
+
+        if len(pts) < 3:
+            return jsonify({"error": "Simulation failed for most points"}), 400
+
+        has_fps    = any(p["real_fps"] for p in pts)
+        has_groups = any(p["group_mm"] for p in pts)
+
+        # ── Velocity sensitivity (fps / grain) ──────────────────────────────
+        if has_fps:
+            for i, p in enumerate(pts):
+                prev_fps = pts[i-1]["real_fps"] if i > 0 else None
+                if i == 0 or not p["real_fps"] or not prev_fps:
+                    p["sens"] = None
+                else:
+                    dc = pts[i]["charge"] - pts[i-1]["charge"]
+                    p["sens"] = abs(p["real_fps"] - prev_fps) / dc if dc > 0 else None
+            sv = [p["sens"] for p in pts if p["sens"] is not None]
+            median_s    = sorted(sv)[len(sv) // 2] if sv else 1.0
+            plateau_thr = median_s * 0.65
+        else:
+            for p in pts: p["sens"] = None
+            plateau_thr = None
+
+        default_nodes = calculate_nodes(barrel_in)
+
+        # ── Build weighted T1 candidates ────────────────────────────────────
+        t1_fits = []
+        for p in pts:
+            deltas   = [abs(p["real_bt"] - n) for n in default_nodes]
+            near_idx = deltas.index(min(deltas))
+            dist     = deltas[near_idx]
+            p["nearest_node"] = near_idx + 1
+            p["dist_ms"]      = round(dist, 4)
+
+            # Velocity plateau weight
+            if plateau_thr is not None and p["sens"] is not None:
+                p["is_plateau"] = p["sens"] < plateau_thr
+                vel_w = 1.0 if p["is_plateau"] else 0.1
+            else:
+                p["is_plateau"] = None
+                vel_w = 1.0                              # no fps → neutral
+
+            # Group size weight  (tighter group → more confident on node)
+            if p["group_mm"] and p["group_mm"] > 0:
+                grp_w = 1.0 / p["group_mm"]
+            else:
+                grp_w = 1.0                              # no group → neutral
+
+            if dist < 0.080:
+                t1_est  = p["real_bt"] / (NODE_MULTIPLIERS[near_idx] * barrel_in)
+                comb_w  = vel_w * grp_w / (dist + 0.001)
+                t1_fits.append({
+                    "charge":       p["charge"],
+                    "node":         near_idx + 1,
+                    "t1":           t1_est,
+                    "weight":       comb_w,
+                    "vel_weight":   round(vel_w, 3),
+                    "group_weight": round(grp_w, 4),
+                    "dist_ms":      round(dist, 4),
+                })
+
+        # Fallback: closest point to any node
+        if not t1_fits:
+            best     = min(pts, key=lambda p: p["dist_ms"])
+            near_idx = best["nearest_node"] - 1
+            t1_fits.append({
+                "charge": best["charge"], "node": near_idx + 1,
+                "t1": best["real_bt"] / (NODE_MULTIPLIERS[near_idx] * barrel_in),
+                "weight": 1.0, "vel_weight": 1.0, "group_weight": 1.0,
+                "dist_ms": best["dist_ms"],
+            })
+
+        total_w    = sum(e["weight"] for e in t1_fits)
+        t1_cal     = sum(e["t1"] * e["weight"] for e in t1_fits) / total_w
+        cal_factor = t1_cal / NODE_T1_COEFF
+        cal_nodes  = [round(t1_cal * m, 4) for m in NODE_MULTIPLIERS]
+
+        return jsonify({
+            "sim_results":      pts,
+            "default_t1":       round(NODE_T1_COEFF, 6),
+            "t1_calibrated":    round(t1_cal, 6),
+            "cal_factor":       round(cal_factor, 5),
+            "calibrated_nodes": cal_nodes,
+            "t1_fits":          t1_fits,
+            "fit_count":        len(t1_fits),
+            "has_fps":          has_fps,
+            "has_groups":       has_groups,
+        })
+    except (KeyError, ValueError) as e:
+        return jsonify({"error": str(e)}), 400
+
 @app.route("/api/bullets")
 def api_bullets():
     """Return bullets matching a bore diameter (±0.005 in) and optional mfg filter."""
