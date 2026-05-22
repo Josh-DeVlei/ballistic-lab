@@ -195,15 +195,34 @@ def start_quick_tunnel():
             pass
     print()
 
-    if url:
-        print(f"\n  ✓  Public URL: {url}")
-        print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
-        return url
-    else:
+    if not url:
         print(f"  ✗  Timed out — cloudflared may still be starting.")
         print(f"  Open this file and search for 'trycloudflare.com':")
         print(f"  {LOG_TUNNEL}")
         return None
+
+    print(f"\n  ✓  URL found: {url}")
+    print(f"  Waiting for tunnel to be reachable", end="", flush=True)
+
+    # DNS for quick tunnels takes 5-20s to propagate — poll until it responds
+    reachable = False
+    for _ in range(30):
+        print(".", end="", flush=True)
+        try:
+            urllib.request.urlopen(url, timeout=4)
+            reachable = True
+            break
+        except Exception:
+            time.sleep(1)
+    print()
+
+    if reachable:
+        print(f"  ✓  Tunnel is live!")
+    else:
+        print(f"  ⚠  Tunnel not responding yet — try opening the URL in 10s if browser fails.")
+
+    print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
+    return url
 
 
 def write_start_tunnel_bat():
