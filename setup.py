@@ -161,69 +161,48 @@ def start_server_now():
 # ── quick tunnel (Mode 2) ─────────────────────────────────────────────────────
 
 def start_quick_tunnel():
-    """Spawn cloudflared, capture URL from output, then detach."""
-    import re, queue
+    """Spawn cloudflared writing to log file, then poll the file for the URL."""
+    import re
 
     print("  Starting Cloudflare quick tunnel …")
-    log_f = open(LOG_TUNNEL, "w", encoding="utf-8")
 
+    # Let cloudflared write directly to the log file — avoids Windows pipe
+    # buffering that prevents bytes from arriving until the buffer fills up.
+    log_f = open(LOG_TUNNEL, "w")
     child = subprocess.Popen(
         [CLOUDFLARED, "tunnel", "--url", f"http://localhost:{PORT}", "--protocol", "http2"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=log_f,
+        stderr=log_f,
         cwd=HERE,
-        bufsize=0,              # unbuffered — receive bytes as they arrive
     )
+    log_f.close()   # our handle; cloudflared keeps its own copy
 
-    found_q = queue.Queue()
-
-    def watch(stream):
-        # Read byte-by-byte to avoid blocking on a partial line
-        buf = b""
-        while True:
-            ch = stream.read(1)
-            if not ch:
-                break
-            buf += ch
-            if ch in (b"\n", b"\r"):
-                line = buf.decode(errors="replace")
-                log_f.write(line)
-                log_f.flush()
-                # Broad match — catches trycloudflare.com and any future domains
-                m = re.search(r"https://[^\s|]+", line)
-                if m and found_q.empty():
-                    found_q.put(m.group(0).rstrip("|").strip())
-                buf = b""
-
-    t1 = threading.Thread(target=watch, args=(child.stdout,), daemon=True)
-    t2 = threading.Thread(target=watch, args=(child.stderr,), daemon=True)
-    t1.start(); t2.start()
-
+    # Poll the log file until we see a URL or time out
     print("  Waiting for tunnel URL", end="", flush=True)
     url = None
-    for _ in range(60):          # 60-second timeout
+    deadline = time.time() + 60
+    while time.time() < deadline:
         print(".", end="", flush=True)
+        time.sleep(1)
         try:
-            url = found_q.get(timeout=1)
-            break
-        except queue.Empty:
+            with open(LOG_TUNNEL, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read()
+            m = re.search(r"https://[^\s|<>\"]+trycloudflare\.com", content)
+            if m:
+                url = m.group(0).strip().rstrip("|").strip()
+                break
+        except OSError:
             pass
     print()
 
-    # Close our pipe handles and let the process keep running orphaned
-    try: child.stdout.close()
-    except Exception: pass
-    try: child.stderr.close()
-    except Exception: pass
-    log_f.close()
-
     if url:
         print(f"\n  ✓  Public URL: {url}")
-        print(f"  (URL changes on reboot — find new URL in: cloudflared-quick.log)")
+        print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
         return url
     else:
-        print(f"  ✗  Timed out waiting for URL.")
-        print(f"  Check {LOG_TUNNEL} — search for 'trycloudflare.com'")
+        print(f"  ✗  Timed out — cloudflared may still be starting.")
+        print(f"  Open this file and search for 'trycloudflare.com':")
+        print(f"  {LOG_TUNNEL}")
         return None
 
 
