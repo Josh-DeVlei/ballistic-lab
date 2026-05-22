@@ -202,27 +202,37 @@ def start_quick_tunnel():
         return None
 
     print(f"\n  ✓  URL found: {url}")
-    print(f"  Waiting for tunnel to be reachable", end="", flush=True)
 
-    # DNS for quick tunnels takes 5-20s to propagate — poll until it responds
-    reachable = False
-    for _ in range(30):
+    # Extract just the hostname for DNS check
+    hostname = url.split("//")[-1].split("/")[0]
+
+    print(f"  Waiting for DNS to propagate", end="", flush=True)
+
+    # Poll DNS resolution directly — same check the browser does.
+    # trycloudflare.com quick tunnels typically take 5-30s to propagate.
+    dns_ok = False
+    for _ in range(60):
         print(".", end="", flush=True)
         try:
-            urllib.request.urlopen(url, timeout=4)
-            reachable = True
+            socket.getaddrinfo(hostname, 443)
+            dns_ok = True
             break
-        except Exception:
+        except socket.gaierror:
             time.sleep(1)
     print()
 
-    if reachable:
+    if dns_ok:
+        # Give the tunnel edge a moment to be fully ready after DNS resolves
+        time.sleep(2)
         print(f"  ✓  Tunnel is live!")
+        print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
+        return url
     else:
-        print(f"  ⚠  Tunnel not responding yet — try opening the URL in 10s if browser fails.")
-
-    print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
-    return url
+        print(f"  ✗  DNS did not resolve after 60s.")
+        print(f"  The tunnel may still come up — try opening this URL manually:")
+        print(f"  {url}")
+        print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
+        return None    # Don't open browser if DNS isn't confirmed
 
 
 def write_start_tunnel_bat():
