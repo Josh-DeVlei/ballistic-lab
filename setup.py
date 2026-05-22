@@ -123,80 +123,101 @@ def write_start_server_bat():
 
 # ── start Flask right now ─────────────────────────────────────────────────────
 
+def wait_for_port(port, timeout=12):
+    """Poll until something is listening on port, return True if found in time."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                return True
+        except OSError:
+            time.sleep(0.5)
+    return False
+
+
 def start_server_now():
     free_port()
     print(f"  Starting Flask server on port {PORT} …")
     log_path = os.path.join(HERE, "server.log")
-    proc = subprocess.Popen(
+    subprocess.Popen(
         [PYTHON, os.path.join(HERE, "launcher.py")],
         cwd=HERE,
         creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
         stdout=open(log_path, "a"),
         stderr=subprocess.STDOUT,
     )
-    proc.__del__ = lambda: None      # prevent Python GC from killing it
-    sleep(2)
-    # Verify it bound
-    r = run(f"powershell -Command \"(Get-NetTCPConnection -LocalPort {PORT} -EA SilentlyContinue).Count\"")
-    if r.stdout.strip() and int(r.stdout.strip()) > 0:
+    if wait_for_port(PORT):
         print(f"  ✓  Server is up on :{PORT}")
     else:
-        print(f"  ⚠  Server may still be starting — check server.log if the browser doesn't load.")
+        print(f"  ⚠  Server still starting — if browser fails to load, wait 10s and refresh.")
 
 
 # ── quick tunnel (Mode 2) ─────────────────────────────────────────────────────
 
 def start_quick_tunnel():
     """Spawn cloudflared, capture URL from output, then detach."""
-    import re
-    ensure_cloudflared()
+    import re, queue
 
     print("  Starting Cloudflare quick tunnel …")
-    log_f = open(LOG_TUNNEL, "w")
+    log_f = open(LOG_TUNNEL, "w", encoding="utf-8")
+
     child = subprocess.Popen(
         [CLOUDFLARED, "tunnel", "--url", f"http://localhost:{PORT}", "--protocol", "http2"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         cwd=HERE,
+        bufsize=0,              # unbuffered — receive bytes as they arrive
     )
 
-    url = None
-    deadline = time.time() + 45
+    found_q = queue.Queue()
 
     def watch(stream):
-        nonlocal url
-        for raw in stream:
-            line = raw.decode(errors="replace")
-            log_f.write(line)
-            log_f.flush()
-            if not url:
-                m = re.search(r"https://\S+\.trycloudflare\.com", line)
-                if m:
-                    url = m.group(0)
+        # Read byte-by-byte to avoid blocking on a partial line
+        buf = b""
+        while True:
+            ch = stream.read(1)
+            if not ch:
+                break
+            buf += ch
+            if ch in (b"\n", b"\r"):
+                line = buf.decode(errors="replace")
+                log_f.write(line)
+                log_f.flush()
+                # Broad match — catches trycloudflare.com and any future domains
+                m = re.search(r"https://[^\s|]+", line)
+                if m and found_q.empty():
+                    found_q.put(m.group(0).rstrip("|").strip())
+                buf = b""
 
     t1 = threading.Thread(target=watch, args=(child.stdout,), daemon=True)
     t2 = threading.Thread(target=watch, args=(child.stderr,), daemon=True)
     t1.start(); t2.start()
 
     print("  Waiting for tunnel URL", end="", flush=True)
-    while url is None and time.time() < deadline:
+    url = None
+    for _ in range(60):          # 60-second timeout
         print(".", end="", flush=True)
-        time.sleep(1)
+        try:
+            url = found_q.get(timeout=1)
+            break
+        except queue.Empty:
+            pass
     print()
 
-    # Close our pipe handles and orphan the process
+    # Close our pipe handles and let the process keep running orphaned
     try: child.stdout.close()
-    except: pass
+    except Exception: pass
     try: child.stderr.close()
-    except: pass
+    except Exception: pass
     log_f.close()
 
     if url:
         print(f"\n  ✓  Public URL: {url}")
-        print(f"  (URL changes every restart — next time check cloudflared-quick.log)")
+        print(f"  (URL changes on reboot — find new URL in: cloudflared-quick.log)")
         return url
     else:
-        print(f"  ✗  Could not read URL. Check: {LOG_TUNNEL}")
+        print(f"  ✗  Timed out waiting for URL.")
+        print(f"  Check {LOG_TUNNEL} — search for 'trycloudflare.com'")
         return None
 
 
