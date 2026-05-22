@@ -482,6 +482,10 @@ canvas {
 
 /* Remove double-border when panel-card is inside offcanvas body */
 @media (max-width: 991.98px) {
+  .sticky-top-panels {
+    position: static;
+  }
+
   .offcanvas-body .panel-card {
     border: none;
     border-radius: 0;
@@ -500,6 +504,33 @@ canvas {
   .btn-simulate {
     padding: 14px;
     font-size: 0.9rem;
+  }
+
+  /* Mobile stepper buttons */
+  .mob-step-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-size: 1rem;
+    font-weight: 700;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .mob-step-btn:hover,
+  .mob-step-btn:active { background: var(--border); color: var(--accent); }
+
+  .mob-step-input {
+    text-align: center;
+    min-width: 0;
+    padding-left: 4px;
+    padding-right: 4px;
   }
 
   /* Stat cards — 2 per row on small phones */

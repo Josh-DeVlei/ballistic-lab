@@ -49,6 +49,7 @@ const CHART_BASE = {
       title: { display: true, text: 'Bullet Position (inches)', color: '#6b7280', font: { size: 10 } }
     },
     y: {
+      min:   0,
       grid:  { color: '#2a2f3d' },
       ticks: { color: '#6b7280', font: { size: 10 } },
     }

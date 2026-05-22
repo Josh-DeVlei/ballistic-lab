@@ -14,8 +14,8 @@
   <meta name="apple-mobile-web-app-title" content="BallisticLab">
   <link rel="apple-touch-icon" href="/static/icon-192.png">
 
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <script src="/static/vendor/chart.umd.min.js"></script>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -365,6 +365,40 @@
 
       </div><!-- /sticky-top-panels -->
 
+      <!-- ── Mobile quick-tune bar (charge + COAL, only on mobile) ─────────── -->
+      <div class="d-lg-none card panel-card mb-2 mt-1" id="mobile-tune-bar">
+        <div class="card-body p-2">
+          <div class="d-flex gap-2">
+
+            <!-- Charge stepper -->
+            <div class="flex-fill">
+              <div class="label-sm mb-1" style="font-size:0.62rem">Charge (gr)</div>
+              <div class="d-flex gap-1 align-items-center">
+                <button class="btn mob-step-btn" onclick="mobStep('mob_charge','charge_weight',-0.1)">▼</button>
+                <input type="number" id="mob_charge" class="form-control text-center mob-step-input"
+                       step="0.1" min="1" max="250"
+                       oninput="mobSync('charge_weight','mob_charge'); runSimulation()">
+                <button class="btn mob-step-btn" onclick="mobStep('mob_charge','charge_weight',0.1)">▲</button>
+              </div>
+            </div>
+
+            <!-- COAL stepper -->
+            <div class="flex-fill">
+              <div class="label-sm mb-1" style="font-size:0.62rem">COAL (in)</div>
+              <div class="d-flex gap-1 align-items-center">
+                <button class="btn mob-step-btn" onclick="mobStep('mob_coal','coal',-0.001)">▼</button>
+                <input type="number" id="mob_coal" class="form-control text-center mob-step-input"
+                       step="0.001" min="1.0" max="5.0"
+                       oninput="mobSync('coal','mob_coal'); updateJumpDisplay(); runSimulation()">
+                <button class="btn mob-step-btn" onclick="mobStep('mob_coal','coal',0.001)">▲</button>
+              </div>
+            </div>
+
+          </div>
+          <div id="mob-stats-row" style="margin-top:6px;font-size:0.72rem;color:var(--accent)"></div>
+        </div>
+      </div>
+
       <!-- Pressure bar -->
       <div class="mb-2 px-1" id="pbar-wrap" style="display:none">
         <div class="d-flex justify-content-between small text-muted mb-1">
@@ -505,7 +539,7 @@
 <script>
   window.BULLET_MFG_LIST = {{ bullet_mfgs | tojson }};
 </script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/static/vendor/bootstrap.bundle.min.js"></script>
 <script src="/static/app.js"></script>
 <script>
   // Register service worker for PWA / offline support
@@ -513,18 +547,74 @@
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 
-  // On mobile: after simulation auto-scroll results into view
+  // ── Mobile quick-tune sync ─────────────────────────────────────────────────
+  // mobStep: increment/decrement a mobile stepper and auto-simulate
+  function mobStep(mobId, mainId, delta) {
+    const mob  = document.getElementById(mobId);
+    const main = document.getElementById(mainId);
+    if (!mob || !main) return;
+    const decimals = delta % 1 !== 0 ? (delta.toString().split('.')[1] || '').length : 0;
+    let val = parseFloat(mob.value || main.value || 0) + delta;
+    mob.value  = val.toFixed(decimals);
+    main.value = mob.value;
+    if (mainId === 'coal') updateJumpDisplay();
+    runSimulation();
+  }
+
+  // mobSync: when a mobile input changes, push value to the matching sidebar input
+  function mobSync(mainId, mobId) {
+    const mob  = document.getElementById(mobId);
+    const main = document.getElementById(mainId);
+    if (mob && main) main.value = mob.value;
+  }
+
+  // Keep mobile inputs in sync whenever the sidebar values change
+  function syncMobInputs() {
+    const charge = document.getElementById('charge_weight');
+    const coal   = document.getElementById('coal');
+    const mc     = document.getElementById('mob_charge');
+    const ml     = document.getElementById('mob_coal');
+    if (mc && charge) mc.value = charge.value;
+    if (ml && coal)   ml.value = coal.value;
+  }
+
+  // Patch sidebar inputs to also update mobile bar on change
+  ['charge_weight', 'coal'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', syncMobInputs);
+  });
+
+  // Initialise mobile bar when page loads
+  document.addEventListener('DOMContentLoaded', syncMobInputs);
+  // Also sync after any simulation (values may have been restored from saved load)
+  const _origRunMob = window.runSimulation;
+  if (typeof _origRunMob === 'function') {
+    window.runSimulation = function () {
+      syncMobInputs();
+      _origRunMob();
+    };
+  }
+
+  // Update the mobile stats readout after simulation
+  function updateMobStats() {
+    const mv   = document.getElementById('stat-mv');
+    const jump = document.getElementById('s-jump');
+    const row  = document.getElementById('mob-stats-row');
+    if (!row) return;
+    const mvVal   = mv   ? mv.textContent.trim()   : '—';
+    const jumpVal = jump ? jump.textContent.trim()  : '—';
+    row.innerHTML =
+      '<span>MV: <strong>' + mvVal + '</strong> fps</span>' +
+      '<span style="margin-left:12px">Jump: <strong>' + jumpVal + '</strong> thou</span>';
+  }
+
+  // Patch runSimulation to update mobile readout after each run (no scroll)
   (function () {
     const origRun = window.runSimulation;
     if (typeof origRun === 'function') {
       window.runSimulation = function () {
         origRun();
-        if (window.innerWidth < 992) {
-          setTimeout(() => {
-            const el = document.getElementById('results-col');
-            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, 400);
-        }
+        setTimeout(updateMobStats, 350);
       };
     }
   })();

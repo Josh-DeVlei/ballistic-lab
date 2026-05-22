@@ -655,6 +655,7 @@ CARTRIDGES = [
     {"id":"300prc",    "name":".300 PRC",              "bore_diameter":0.308, "case_capacity":95.0,  "max_pressure":65000, "nominal_coal":3.700, "typical_bullets":[212,215,225,230]},
     {"id":"30nosler",  "name":".30 Nosler",            "bore_diameter":0.308, "case_capacity":104.0, "max_pressure":65000, "nominal_coal":3.340, "typical_bullets":[168,175,180,200,210,215]},
     {"id":"300wby",    "name":".300 Weatherby Mag",    "bore_diameter":0.308, "case_capacity":99.0,  "max_pressure":62366, "nominal_coal":3.562, "typical_bullets":[150,165,180,200,220]},
+    {"id":"300hh",     "name":".300 H&H Magnum",       "bore_diameter":0.308, "case_capacity":85.9,  "max_pressure":62000, "nominal_coal":3.600, "typical_bullets":[150,165,180,200,220]},
     {"id":"762x39",    "name":"7.62x39mm",             "bore_diameter":0.310, "case_capacity":35.6,  "max_pressure":45000, "nominal_coal":2.200, "typical_bullets":[122,123,125,150]},
     {"id":"338win",    "name":".338 Winchester Magnum","bore_diameter":0.338, "case_capacity":95.0,  "max_pressure":64000, "nominal_coal":3.340, "typical_bullets":[200,210,225,250,275]},
     {"id":"338lapua",  "name":".338 Lapua Magnum",     "bore_diameter":0.338, "case_capacity":114.0, "max_pressure":60916, "nominal_coal":3.681, "typical_bullets":[250,265,275,285,300]},
@@ -841,7 +842,7 @@ def simulate(cartridge_id, bullet_weight_gr, powder_id, charge_weight_gr, barrel
         dz_dt = alpha * (P / P_ref) ** n_exp * (1 - z) ** (2/3) if z < 0.9999 else 0.0
         a     = P * A * 0.997 / m_b if (P > 0 and bullet_started) else 0.0
 
-        if step % 200 == 0:
+        if bullet_started and step % 200 == 0:
             pos_in.append(round(x / INCH_TO_M, 3))
             vel_fps.append(round(v / 0.3048, 1))
             pres_psi.append(round(P / PSI_TO_PA, 0))
@@ -1456,4 +1457,5 @@ def api_sweep():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(debug=False, host="0.0.0.0", port=port)
