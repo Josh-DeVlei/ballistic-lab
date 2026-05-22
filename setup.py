@@ -316,6 +316,11 @@ def setup_named_tunnel():
 
 # ── open browser ──────────────────────────────────────────────────────────────
 
+def flush_dns():
+    """Clear the OS + Chrome DNS cache so stale NXDOMAIN entries don't block the URL."""
+    run("ipconfig /flushdns", timeout=6)
+
+
 def open_browser(url):
     import webbrowser
     webbrowser.open(url)
@@ -367,13 +372,16 @@ def main():
         start_server_now()
         tunnel_url = start_quick_tunnel()
         if tunnel_url:
+            # Flush DNS cache so Chrome doesn't serve a stale NXDOMAIN from
+            # an earlier attempt, then give the edge a 3s grace period.
+            flush_dns()
+            print(f"  Opening browser in 3s …")
+            time.sleep(3)
             print(f"""
   ✓  Setup complete!
 
      Public URL : {tunnel_url}
      (After reboot, check cloudflared-quick.log for the new URL)
-
-  Opening in browser …
 """)
             open_browser(tunnel_url)
         else:
