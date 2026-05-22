@@ -163,7 +163,15 @@
           <label class="form-label label-sm">Ambient Temperature (°C)</label>
           <input type="number" id="temperature_c" class="form-control mb-3"
                  value="20" min="-40" max="60" step="1"
-                 oninput="runSimulation()">
+                 oninput="updateDensityAltitude()">
+
+          <label class="form-label label-sm">Elevation (m ASL)</label>
+          <input type="number" id="elevation_m" class="form-control mb-1"
+                 value="0" min="-500" max="5500" step="10"
+                 oninput="updateDensityAltitude()">
+          <div class="d-flex align-items-center mb-3" style="font-size:0.72rem;color:var(--accent)">
+            Density Altitude: <strong id="da-display" class="ms-1">0 ft</strong>
+          </div>
 
           <label class="form-label label-sm">Loaded COAL (inches)</label>
           <input type="number" id="coal" class="form-control mb-2"
@@ -185,6 +193,38 @@
             ▶&nbsp; SIMULATE
           </button>
 
+
+          <!-- LADDER TEST / ENV CALIBRATION -->
+          <hr class="divider">
+          <h6 class="section-header">LADDER TEST — ENV CALIBRATION</h6>
+          <div class="small text-muted mb-2" style="font-size:0.67rem">
+            Shoot same load at different conditions. Enter measured FPS + conditions for each string.
+          </div>
+
+          <div id="ladder-table-wrap" style="overflow-x:auto">
+            <table class="table table-sm mb-1" style="font-size:0.72rem;color:var(--text)">
+              <thead>
+                <tr>
+                  <th style="color:var(--accent)">Temp °C</th>
+                  <th style="color:var(--accent)">DA ft</th>
+                  <th style="color:var(--accent)">FPS</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="ladder-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="d-flex gap-2 mb-2">
+            <button class="btn btn-save-load flex-grow-1" onclick="ladderAddRow()">+ Add Row</button>
+            <button class="btn btn-chrono flex-grow-1" onclick="runEnvCalibration()">Calibrate</button>
+          </div>
+
+          <div id="env-cal-result" class="d-none" style="font-size:0.72rem;background:var(--bg3);border-radius:6px;padding:8px;margin-bottom:8px">
+            <div style="color:var(--accent);font-weight:700;margin-bottom:4px">ENV CALIBRATION</div>
+            <div id="env-cal-detail"></div>
+            <button class="btn btn-sm btn-cal-reset mt-1" onclick="clearEnvCal()">&#x2715; Clear</button>
+          </div>
 
           <!-- CALIBRATION / CHRONOGRAPH -->
           <hr class="divider">
@@ -270,6 +310,7 @@
             <div class="stat-value" id="stat-mv">—</div>
             <div class="stat-unit">fps</div>
             <div class="stat-sim-raw" id="stat-mv-raw"></div>
+            <div id="env-mv-display" style="font-size:0.72rem;color:var(--accent)"></div>
           </div>
         </div>
         <div class="col-6 col-sm-4 col-xl">

@@ -769,7 +769,8 @@ def calc_node_window(barrel_time_ms, mv_fps):
 # ── Simulation engine ────────────────────────────────────────────────────────
 
 def simulate(cartridge_id, bullet_weight_gr, powder_id, charge_weight_gr, barrel_length_in,
-             loaded_coal=None, rifle_max_oal=None, temperature_f=70.0, case_capacity_gr=None,
+             loaded_coal=None, rifle_max_oal=None, temperature_f=70.0, density_altitude_ft=0.0,
+             case_capacity_gr=None,
              twist_rate_in=None, bc_g7=None, velocity_sd=None, analysis_range_m=100,
              bullet_type='match', node_cal_factor=1.0):
     cart = next((c for c in CARTRIDGES if c["id"] == cartridge_id), None)
@@ -813,7 +814,15 @@ def simulate(cartridge_id, bullet_weight_gr, powder_id, charge_weight_gr, barrel
     # Temperature shifts burn rate: hotter = faster ignition/burn
     temp_coeff = pwd.get("temp_coeff", 0.0012)
     temp_factor = 1.0 + temp_coeff * (temperature_f - 70.0)
-    alpha = 3.5 * (pwd["burn_rate_index"] ** 0.6) * temp_factor
+
+    # Density altitude correction — lower ambient air density at the muzzle
+    # means less back-pressure resistance, so propellant gases expand slightly
+    # more efficiently.  Effect is small (~1.5 fps/1000 ft DA) but measurable.
+    # rho_ratio: air density relative to sea-level standard (ISA model)
+    rho_ratio    = max((1.0 - 6.87535e-6 * density_altitude_ft) ** 4.25588, 0.3)
+    da_factor    = 1.0 + 0.018 * (1.0 - rho_ratio)
+
+    alpha = 3.5 * (pwd["burn_rate_index"] ** 0.6) * temp_factor * da_factor
     P_ref = 1e6
     MAX_P = 200000 * PSI_TO_PA
 
@@ -887,6 +896,7 @@ def simulate(cartridge_id, bullet_weight_gr, powder_id, charge_weight_gr, barrel
         "nominal_case_capacity":    round(cart["case_capacity"], 1),
         "adjusted_case_capacity":   round(adj_capacity, 1),
         "temperature_f":            round(temperature_f, 1),
+        "density_altitude_ft":      round(density_altitude_ft, 0),
         "temp_sensitivity":         pwd.get("temp_coeff", 0.0012),
         **node_analysis(round(t * 1000, 3), barrel_length_in, node_cal_factor),
         **_precision_metrics(mv_fps, round(t * 1000, 3), cart["bore_diameter"],
@@ -971,32 +981,34 @@ def index():
 def api_simulate():
     d = request.get_json(force=True)
     try:
-        loaded_coal      = float(d["coal"])              if d.get("coal")              else None
-        rifle_max_oal    = float(d["rifle_max_oal"])     if d.get("rifle_max_oal")     else None
-        temperature_f    = float(d["temperature_f"])     if d.get("temperature_f")     else 70.0
-        case_capacity_gr = float(d["case_capacity_gr"])  if d.get("case_capacity_gr")  else None
-        twist_rate_in    = float(d["twist_rate_in"])     if d.get("twist_rate_in")     else None
-        bc_g7            = float(d["bc_g7"])             if d.get("bc_g7")             else None
-        velocity_sd      = float(d["velocity_sd"])       if d.get("velocity_sd")       else None
-        analysis_range_m = float(d["analysis_range_m"])  if d.get("analysis_range_m")  else 100.0
-        bullet_type      = d.get("bullet_type", "match")
-        node_cal_factor  = float(d["node_cal_factor"])   if d.get("node_cal_factor")   else 1.0
+        loaded_coal         = float(d["coal"])              if d.get("coal")              else None
+        rifle_max_oal       = float(d["rifle_max_oal"])     if d.get("rifle_max_oal")     else None
+        temperature_f       = float(d["temperature_f"])     if d.get("temperature_f")     else 70.0
+        density_altitude_ft = float(d["density_altitude_ft"]) if d.get("density_altitude_ft") else 0.0
+        case_capacity_gr    = float(d["case_capacity_gr"])  if d.get("case_capacity_gr")  else None
+        twist_rate_in       = float(d["twist_rate_in"])     if d.get("twist_rate_in")     else None
+        bc_g7               = float(d["bc_g7"])             if d.get("bc_g7")             else None
+        velocity_sd         = float(d["velocity_sd"])       if d.get("velocity_sd")       else None
+        analysis_range_m    = float(d["analysis_range_m"])  if d.get("analysis_range_m")  else 100.0
+        bullet_type         = d.get("bullet_type", "match")
+        node_cal_factor     = float(d["node_cal_factor"])   if d.get("node_cal_factor")   else 1.0
         result = simulate(
-            cartridge_id    = d["cartridge_id"],
-            bullet_weight_gr= float(d["bullet_weight"]),
-            powder_id       = d["powder_id"],
-            charge_weight_gr= float(d["charge_weight"]),
-            barrel_length_in= float(d["barrel_length"]),
-            loaded_coal     = loaded_coal,
-            rifle_max_oal   = rifle_max_oal,
-            temperature_f   = temperature_f,
-            case_capacity_gr= case_capacity_gr,
-            twist_rate_in   = twist_rate_in,
-            bc_g7           = bc_g7,
-            velocity_sd     = velocity_sd,
-            analysis_range_m= analysis_range_m,
-            bullet_type     = bullet_type,
-            node_cal_factor = node_cal_factor,
+            cartridge_id        = d["cartridge_id"],
+            bullet_weight_gr    = float(d["bullet_weight"]),
+            powder_id           = d["powder_id"],
+            charge_weight_gr    = float(d["charge_weight"]),
+            barrel_length_in    = float(d["barrel_length"]),
+            loaded_coal         = loaded_coal,
+            rifle_max_oal       = rifle_max_oal,
+            temperature_f       = temperature_f,
+            density_altitude_ft = density_altitude_ft,
+            case_capacity_gr    = case_capacity_gr,
+            twist_rate_in       = twist_rate_in,
+            bc_g7               = bc_g7,
+            velocity_sd         = velocity_sd,
+            analysis_range_m    = analysis_range_m,
+            bullet_type         = bullet_type,
+            node_cal_factor     = node_cal_factor,
         )
     except (KeyError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
@@ -1410,10 +1422,11 @@ def api_sweep():
         if n_steps > 65:
             return jsonify({"error": f"Too many steps ({n_steps}). Reduce range or increase step size."}), 400
 
-        loaded_coal      = float(d["coal"])              if d.get("coal")              else None
-        rifle_max_oal    = float(d["rifle_max_oal"])     if d.get("rifle_max_oal")     else None
-        temperature_f    = float(d["temperature_f"])     if d.get("temperature_f")     else 70.0
-        case_capacity_gr = float(d["case_capacity_gr"])  if d.get("case_capacity_gr")  else None
+        loaded_coal         = float(d["coal"])              if d.get("coal")              else None
+        rifle_max_oal       = float(d["rifle_max_oal"])     if d.get("rifle_max_oal")     else None
+        temperature_f       = float(d["temperature_f"])     if d.get("temperature_f")     else 70.0
+        density_altitude_ft = float(d["density_altitude_ft"]) if d.get("density_altitude_ft") else 0.0
+        case_capacity_gr    = float(d["case_capacity_gr"])  if d.get("case_capacity_gr")  else None
 
         barrel_in = float(d["barrel_length"])
         charges   = [round(charge_start + i * charge_step, 3) for i in range(n_steps)]
@@ -1421,15 +1434,16 @@ def api_sweep():
         results, saami_max, nodes_ms = [], None, None
         for cw in charges:
             r = simulate(
-                cartridge_id     = d["cartridge_id"],
-                bullet_weight_gr = float(d["bullet_weight"]),
-                powder_id        = d["powder_id"],
-                charge_weight_gr = cw,
-                barrel_length_in = barrel_in,
-                loaded_coal      = loaded_coal,
-                rifle_max_oal    = rifle_max_oal,
-                temperature_f    = temperature_f,
-                case_capacity_gr = case_capacity_gr,
+                cartridge_id        = d["cartridge_id"],
+                bullet_weight_gr    = float(d["bullet_weight"]),
+                powder_id           = d["powder_id"],
+                charge_weight_gr    = cw,
+                barrel_length_in    = barrel_in,
+                loaded_coal         = loaded_coal,
+                rifle_max_oal       = rifle_max_oal,
+                temperature_f       = temperature_f,
+                density_altitude_ft = density_altitude_ft,
+                case_capacity_gr    = case_capacity_gr,
             )
             if "error" in r:
                 continue
@@ -1454,6 +1468,61 @@ def api_sweep():
         })
     except (KeyError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
+
+
+@app.route("/api/env_calibrate", methods=["POST"])
+def api_env_calibrate():
+    """
+    Fit a linear model from ladder-test data: MV = MV_ref + alpha*(T-T_ref) + beta*(DA-DA_ref)
+    Input: { "data": [{"temp_c": float, "da_ft": float, "fps": float}, ...] }
+    Returns coefficients and fit quality.
+    """
+    body = request.get_json(force=True)
+    pts  = body.get("data", [])
+    if len(pts) < 2:
+        return jsonify({"error": "Need at least 2 data points"}), 400
+
+    temps = [float(p["temp_c"]) for p in pts]
+    das   = [float(p["da_ft"])  for p in pts]
+    fpss  = [float(p["fps"])    for p in pts]
+
+    t_ref  = sum(temps) / len(temps)
+    da_ref = sum(das)   / len(das)
+    mv_ref = sum(fpss)  / len(fpss)
+
+    n = len(pts)
+    dT  = [t - t_ref  for t in temps]
+    dDA = [d - da_ref for d in das]
+    dMV = [f - mv_ref for f in fpss]
+
+    # Ordinary least squares via normal equations (no numpy needed)
+    a11 = sum(x*x for x in dT)
+    a12 = sum(x*y for x,y in zip(dT, dDA))
+    a22 = sum(y*y for y in dDA)
+    b1  = sum(dT[i]*dMV[i]  for i in range(n))
+    b2  = sum(dDA[i]*dMV[i] for i in range(n))
+    det = a11*a22 - a12*a12
+    if abs(det) < 1e-10:
+        alpha = b1 / a11 if a11 > 1e-10 else 0.0
+        beta  = b2 / a22 if a22 > 1e-10 else 0.0
+    else:
+        alpha = (a22*b1 - a12*b2) / det
+        beta  = (a11*b2 - a12*b1) / det
+
+    # R² goodness of fit
+    ss_res = sum((fpss[i] - (mv_ref + alpha*(temps[i]-t_ref) + beta*(das[i]-da_ref)))**2 for i in range(n))
+    ss_tot = sum((f - mv_ref)**2 for f in fpss)
+    r2 = 1.0 - ss_res/ss_tot if ss_tot > 1e-10 else 1.0
+
+    return jsonify({
+        "alpha_fps_per_c":      round(alpha, 3),
+        "beta_fps_per_1000ft":  round(beta * 1000, 3),
+        "t_ref_c":              round(t_ref, 1),
+        "da_ref_ft":            round(da_ref, 0),
+        "mv_ref_fps":           round(mv_ref, 1),
+        "r_squared":            round(r2, 4),
+        "n_points":             n,
+    })
 
 
 if __name__ == "__main__":

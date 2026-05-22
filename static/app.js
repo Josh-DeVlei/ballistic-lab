@@ -18,10 +18,115 @@ function getTempF() {
   return isNaN(c) ? 70 : c * 9 / 5 + 32;
 }
 
+function getDA() {
+  const el = document.getElementById('da-display');
+  if (!el) return 0;
+  return parseFloat(el.textContent) || 0;
+}
+
+function updateDensityAltitude() {
+  const elev_m = parseFloat(document.getElementById('elevation_m')?.value) || 0;
+  const temp_c = parseFloat(document.getElementById('temperature_c')?.value) || 20;
+  const elev_ft = elev_m * 3.28084;
+  // ISA temperature at this pressure altitude
+  const isa_c = 15 - 1.98 * (elev_ft / 1000);
+  // Density altitude (ft)
+  const da_ft = Math.round(elev_ft + 120 * (temp_c - isa_c));
+  const el = document.getElementById('da-display');
+  if (el) el.textContent = da_ft.toLocaleString() + ' ft';
+  runSimulation();
+}
+
 /* ── Calibration state (persists via localStorage) ────────────────────────── */
 let kCal        = parseFloat(localStorage.getItem('kCal') || '1.0');
 let kCalBasisMv = parseFloat(localStorage.getItem('kCalBasisMv') || '0');
 let kCalTempF   = parseFloat(localStorage.getItem('kCalTempF') || '70');
+
+/* ── Ladder test (env calibration) ──────────────────────────────────────── */
+let ladderRows = JSON.parse(localStorage.getItem('ladderRows') || '[]');
+let envCal = JSON.parse(localStorage.getItem('envCal') || 'null');
+
+function ladderSave() {
+  localStorage.setItem('ladderRows', JSON.stringify(ladderRows));
+}
+
+function ladderRender() {
+  const tbody = document.getElementById('ladder-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  ladderRows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="number" value="${r.temp_c}" step="1"
+          style="width:52px;background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:2px 4px"
+          onchange="ladderRows[${i}].temp_c=parseFloat(this.value)||0; ladderSave()"></td>
+      <td><input type="number" value="${r.da_ft}" step="100"
+          style="width:60px;background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:2px 4px"
+          onchange="ladderRows[${i}].da_ft=parseFloat(this.value)||0; ladderSave()"></td>
+      <td><input type="number" value="${r.fps}" step="1"
+          style="width:60px;background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:2px 4px"
+          onchange="ladderRows[${i}].fps=parseFloat(this.value)||0; ladderSave()"></td>
+      <td><button class="btn btn-sm btn-delete-load" onclick="ladderRemoveRow(${i})">&#x2715;</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function ladderAddRow() {
+  const temp_c = parseFloat(document.getElementById('temperature_c')?.value) || 20;
+  const da_ft  = getDA();
+  ladderRows.push({ temp_c, da_ft, fps: 0 });
+  ladderSave();
+  ladderRender();
+}
+
+function ladderRemoveRow(i) {
+  ladderRows.splice(i, 1);
+  ladderSave();
+  ladderRender();
+}
+
+async function runEnvCalibration() {
+  if (ladderRows.length < 2) {
+    alert('Need at least 2 data points for calibration.');
+    return;
+  }
+  const valid = ladderRows.filter(r => r.fps > 0);
+  if (valid.length < 2) {
+    alert('Need at least 2 rows with FPS > 0.');
+    return;
+  }
+  const res  = await fetch('/api/env_calibrate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: valid }),
+  });
+  const data = await res.json();
+  if (data.error) { alert(data.error); return; }
+  envCal = data;
+  localStorage.setItem('envCal', JSON.stringify(envCal));
+  showEnvCal();
+}
+
+function showEnvCal() {
+  if (!envCal) return;
+  const box  = document.getElementById('env-cal-result');
+  const det  = document.getElementById('env-cal-detail');
+  if (!box || !det) return;
+  const sign = v => v >= 0 ? '+' : '';
+  det.innerHTML = `
+    <div>Ref: <strong>${envCal.mv_ref_fps} fps</strong> @ ${envCal.t_ref_c}\xb0C / ${Math.round(envCal.da_ref_ft).toLocaleString()} ft DA</div>
+    <div>Temp sensitivity: <strong style="color:var(--accent)">${sign(envCal.alpha_fps_per_c)}${envCal.alpha_fps_per_c} fps/\xb0C</strong></div>
+    <div>DA sensitivity: <strong style="color:var(--accent)">${sign(envCal.beta_fps_per_1000ft)}${envCal.beta_fps_per_1000ft} fps/1000ft DA</strong></div>
+    <div>Fit quality (R\xb2): <strong>${envCal.r_squared}</strong>  (${envCal.n_points} pts)</div>`;
+  box.classList.remove('d-none');
+}
+
+function clearEnvCal() {
+  envCal = null;
+  localStorage.removeItem('envCal');
+  const box = document.getElementById('env-cal-result');
+  if (box) box.classList.add('d-none');
+}
 
 /* ── Client-side node analysis (mirrors Python logic) ─────────────────────── */
 const NODE_T1_COEFF   = 0.034022;
@@ -351,16 +456,17 @@ async function runSimulation() {
     powder_id:     document.getElementById('powder').value,
     charge_weight: document.getElementById('charge_weight').value,
     barrel_length: document.getElementById('barrel_length').value,
-    coal:             document.getElementById('coal').value             || null,
-    rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
-    temperature_f:    getTempF(),
-    case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
-    twist_rate_in:    document.getElementById('twist_rate_in').value    || null,
-    velocity_sd:      document.getElementById('velocity_sd').value      || null,
-    analysis_range_m: document.getElementById('analysis_range_m').value || 100,
-    bc_g7:            bcG7Val,
-    bullet_type:      btypeVal,
-    node_cal_factor:  (getNodeCal()?.factor) || 1.0,
+    coal:                document.getElementById('coal').value             || null,
+    rifle_max_oal:       document.getElementById('rifle_max_oal').value    || null,
+    temperature_f:       getTempF(),
+    density_altitude_ft: getDA(),
+    case_capacity_gr:    document.getElementById('case_capacity_gr').value || null,
+    twist_rate_in:       document.getElementById('twist_rate_in').value    || null,
+    velocity_sd:         document.getElementById('velocity_sd').value      || null,
+    analysis_range_m:    document.getElementById('analysis_range_m').value || 100,
+    bc_g7:               bcG7Val,
+    bullet_type:         btypeVal,
+    node_cal_factor:     (getNodeCal()?.factor) || 1.0,
   };
 
   try {
@@ -413,6 +519,20 @@ function adjustedBarrelTime(simBt, simFps) {
 /* ── Update results display ───────────────────────────────────────────────── */
 function updateResults(d) {
   lastSimResult = d;
+
+  // Env-calibrated MV overlay
+  if (envCal) {
+    const t_c = parseFloat(document.getElementById('temperature_c')?.value) || 20;
+    const da  = getDA();
+    const dT  = t_c - envCal.t_ref_c;
+    const dDA = da  - envCal.da_ref_ft;
+    const mv_env = envCal.mv_ref_fps + envCal.alpha_fps_per_c * dT + (envCal.beta_fps_per_1000ft / 1000) * dDA;
+    const envEl = document.getElementById('env-mv-display');
+    if (envEl) envEl.textContent = `Env-cal: ${Math.round(mv_env)} fps`;
+  } else {
+    const envEl = document.getElementById('env-mv-display');
+    if (envEl) envEl.textContent = '';
+  }
 
   // Apply calibration factor to displayed velocity
   const calMv   = Math.round(d.muzzle_velocity_fps * kCal * 10) / 10;
@@ -979,15 +1099,16 @@ async function runCombinedCalibration() {
   statusEl.textContent = '⏳ Running simulation for ' + pts.length + ' points…';
 
   const payload = {
-    cartridge_id:     document.getElementById('cartridge').value,
-    bullet_weight:    document.getElementById('bullet_weight').value,
-    powder_id:        document.getElementById('powder').value,
-    barrel_length:    document.getElementById('barrel_length').value,
-    coal:             document.getElementById('coal').value             || null,
-    rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
-    temperature_f:    getTempF(),
-    case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
-    ladder_data:      pts,
+    cartridge_id:        document.getElementById('cartridge').value,
+    bullet_weight:       document.getElementById('bullet_weight').value,
+    powder_id:           document.getElementById('powder').value,
+    barrel_length:       document.getElementById('barrel_length').value,
+    coal:                document.getElementById('coal').value             || null,
+    rifle_max_oal:       document.getElementById('rifle_max_oal').value    || null,
+    temperature_f:       getTempF(),
+    density_altitude_ft: getDA(),
+    case_capacity_gr:    document.getElementById('case_capacity_gr').value || null,
+    ladder_data:         pts,
   };
 
   try {
@@ -1080,15 +1201,16 @@ async function calibrateFromGroups() {
   statusEl.textContent = '⏳ Running simulation for ' + pts.length + ' points…';
 
   const payload = {
-    cartridge_id:     document.getElementById('cartridge').value,
-    bullet_weight:    document.getElementById('bullet_weight').value,
-    powder_id:        document.getElementById('powder').value,
-    barrel_length:    document.getElementById('barrel_length').value,
-    coal:             document.getElementById('coal').value             || null,
-    rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
-    temperature_f:    getTempF(),
-    case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
-    group_data:       pts,
+    cartridge_id:        document.getElementById('cartridge').value,
+    bullet_weight:       document.getElementById('bullet_weight').value,
+    powder_id:           document.getElementById('powder').value,
+    barrel_length:       document.getElementById('barrel_length').value,
+    coal:                document.getElementById('coal').value             || null,
+    rifle_max_oal:       document.getElementById('rifle_max_oal').value    || null,
+    temperature_f:       getTempF(),
+    density_altitude_ft: getDA(),
+    case_capacity_gr:    document.getElementById('case_capacity_gr').value || null,
+    group_data:          pts,
   };
 
   try {
@@ -1128,6 +1250,8 @@ document.addEventListener('DOMContentLoaded', () => {
   updateCalDisplay();
   renderNodeCalBadge();
   updateNodeGroupBadge();
+  ladderRender();
+  showEnvCal();
 
   // Inputs that trigger auto-simulation on change
   const autoSimInputs = [
