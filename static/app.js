@@ -11,6 +11,13 @@ function scheduleAutoSim(delay = 450) {
   _autoSimTimer = setTimeout(runSimulation, delay);
 }
 
+/* ── Temperature helper ───────────────────────────────────────────────────── */
+function getTempF() {
+  const el = document.getElementById('temperature_c');
+  const c  = el ? parseFloat(el.value) : 20;
+  return isNaN(c) ? 70 : c * 9 / 5 + 32;
+}
+
 /* ── Calibration state (persists via localStorage) ────────────────────────── */
 let kCal        = parseFloat(localStorage.getItem('kCal') || '1.0');
 let kCalBasisMv = parseFloat(localStorage.getItem('kCalBasisMv') || '0');
@@ -190,7 +197,8 @@ function updateCalDisplay() {
   if (kCal !== 1.0 && kCalBasisMv > 0) {
     const sign = kCal >= 1 ? '+' : '';
     const pct  = sign + ((kCal - 1) * 100).toFixed(1) + '%';
-    badge.textContent = `Cal ×${kCal.toFixed(3)}  (${Math.round(kCalBasisMv)} fps @ ${Math.round(kCalTempF)}°F)  ${pct}`;
+    const kCalTempC = Math.round((kCalTempF - 32) * 5 / 9);
+  badge.textContent = `Cal ×${kCal.toFixed(3)}  (${Math.round(kCalBasisMv)} fps @ ${kCalTempC}°C)  ${pct}`;
     badge.className   = 'cal-badge active';
     resetBtn.style.display = '';
   } else {
@@ -345,7 +353,7 @@ async function runSimulation() {
     barrel_length: document.getElementById('barrel_length').value,
     coal:             document.getElementById('coal').value             || null,
     rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
-    temperature_f:    70,
+    temperature_f:    getTempF(),
     case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
     twist_rate_in:    document.getElementById('twist_rate_in').value    || null,
     velocity_sd:      document.getElementById('velocity_sd').value      || null,
@@ -977,7 +985,7 @@ async function runCombinedCalibration() {
     barrel_length:    document.getElementById('barrel_length').value,
     coal:             document.getElementById('coal').value             || null,
     rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
-    temperature_f:    70,
+    temperature_f:    getTempF(),
     case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
     ladder_data:      pts,
   };
@@ -1078,7 +1086,7 @@ async function calibrateFromGroups() {
     barrel_length:    document.getElementById('barrel_length').value,
     coal:             document.getElementById('coal').value             || null,
     rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
-    temperature_f:    70,
+    temperature_f:    getTempF(),
     case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
     group_data:       pts,
   };
