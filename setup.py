@@ -203,36 +203,39 @@ def start_quick_tunnel():
 
     print(f"\n  ✓  URL found: {url}")
 
-    # Extract just the hostname for DNS check
-    hostname = url.split("//")[-1].split("/")[0]
+    # trycloudflare.com uses wildcard DNS — *.trycloudflare.com always resolves
+    # immediately to Cloudflare's IPs.  What takes time (5-30s) is the edge
+    # routing for this specific subdomain.  So we must check HTTP reachability:
+    #   502 Bad Gateway  = Cloudflare edge reached but tunnel not ready yet → wait
+    #   any other status = tunnel is routing correctly (Flask is responding)    → ready
+    #   network error    = wait
 
-    print(f"  Waiting for DNS to propagate", end="", flush=True)
-
-    # Poll DNS resolution directly — same check the browser does.
-    # trycloudflare.com quick tunnels typically take 5-30s to propagate.
-    dns_ok = False
+    print(f"  Waiting for tunnel to be ready", end="", flush=True)
+    ready = False
     for _ in range(60):
         print(".", end="", flush=True)
         try:
-            socket.getaddrinfo(hostname, 443)
-            dns_ok = True
+            urllib.request.urlopen(url, timeout=5)
+            ready = True        # 200 OK
             break
-        except socket.gaierror:
-            time.sleep(1)
+        except urllib.error.HTTPError as e:
+            if e.code != 502:
+                ready = True    # Flask returned something (404, 500…) = tunnel works
+                break
+            # 502 = edge can't reach cloudflared yet, keep waiting
+        except Exception:
+            pass                # network/SSL error, keep waiting
+        time.sleep(1)
     print()
 
-    if dns_ok:
-        # Give the tunnel edge a moment to be fully ready after DNS resolves
-        time.sleep(2)
+    if ready:
         print(f"  ✓  Tunnel is live!")
-        print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
-        return url
     else:
-        print(f"  ✗  DNS did not resolve after 60s.")
-        print(f"  The tunnel may still come up — try opening this URL manually:")
-        print(f"  {url}")
-        print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
-        return None    # Don't open browser if DNS isn't confirmed
+        print(f"  ⚠  Tunnel still not responding after 60s.")
+        print(f"  Try reloading the browser tab in a few seconds.")
+
+    print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
+    return url
 
 
 def write_start_tunnel_bat():
