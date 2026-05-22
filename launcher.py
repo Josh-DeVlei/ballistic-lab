@@ -39,6 +39,10 @@ def open_browser(port, delay=1.5):
 
 
 if __name__ == '__main__':
+    # Force UTF-8 output so Unicode chars survive log-file redirection on Windows
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
     port     = find_free_port(5000)
     local_ip = get_local_ip()
 
@@ -49,7 +53,7 @@ if __name__ == '__main__':
     print("  Ballistic Lab")
     print("=" * 52)
     print(f"  Local  :  http://127.0.0.1:{port}")
-    print(f"  Network:  http://{local_ip}:{port}  ← open this on your phone")
+    print(f"  Network:  http://{local_ip}:{port}  <- open this on your phone")
     print()
     print("  Close this window to stop the server.")
     print("=" * 52)

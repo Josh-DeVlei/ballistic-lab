@@ -8,6 +8,9 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
+:: Switch console to UTF-8 so tick marks and arrows display correctly
+chcp 65001 >nul
+
 :: Run the Python wizard — cmd /k keeps window open so you can read errors
 cd /d "%~dp0"
-cmd /k "python setup.py & echo. & echo ============================== & echo Done.  Type EXIT to close. & echo =============================="
+cmd /k "chcp 65001 >nul & python setup.py & echo. & echo ============================== & echo Done.  Type EXIT to close. & echo =============================="

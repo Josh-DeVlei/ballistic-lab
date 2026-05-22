@@ -5,6 +5,12 @@ Run via setup.bat (which requests admin rights automatically).
 """
 import os, sys, socket, subprocess, threading, time, shutil, urllib.request
 
+# Force UTF-8 console output so tick marks / arrows survive on Windows cp1252
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = 5000
 TASK_SERVER  = "BallisticLabServer"
