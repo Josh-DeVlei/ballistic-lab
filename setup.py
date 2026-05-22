@@ -160,33 +160,39 @@ def start_server_now():
 
 # ── quick tunnel (Mode 2) ─────────────────────────────────────────────────────
 
+def kill_cloudflared():
+    """Kill any existing cloudflared processes so we don't get stale URLs."""
+    run('taskkill /F /IM cloudflared.exe', timeout=6)
+
+
 def start_quick_tunnel():
-    """Spawn cloudflared writing to log file, then poll the file for the URL."""
+    """Spawn cloudflared, poll log for URL + connection confirmation, then return."""
     import re
+
+    # Kill stale cloudflared processes from previous runs first
+    kill_cloudflared()
+    time.sleep(1)
 
     print("  Starting Cloudflare quick tunnel …")
 
-    # Let cloudflared write directly to the log file — avoids Windows pipe
-    # buffering that prevents bytes from arriving until the buffer fills up.
-    log_f = open(LOG_TUNNEL, "w")
-    child = subprocess.Popen(
-        [CLOUDFLARED, "tunnel", "--url", f"http://localhost:{PORT}", "--protocol", "http2"],
-        stdout=log_f,
-        stderr=log_f,
-        cwd=HERE,
-    )
-    log_f.close()   # our handle; cloudflared keeps its own copy
+    # Write directly to log file — avoids Windows pipe buffering entirely
+    with open(LOG_TUNNEL, "w") as log_f:
+        subprocess.Popen(
+            [CLOUDFLARED, "tunnel", "--url", f"http://localhost:{PORT}", "--protocol", "http2"],
+            stdout=log_f,
+            stderr=log_f,
+            cwd=HERE,
+        )
+    # File handle closed; cloudflared keeps its own handle and keeps writing
 
-    # Poll the log file until we see a URL or time out
+    # Step 1: wait for the URL to appear in the log
     print("  Waiting for tunnel URL", end="", flush=True)
     url = None
-    deadline = time.time() + 60
-    while time.time() < deadline:
+    for _ in range(60):
         print(".", end="", flush=True)
         time.sleep(1)
         try:
-            with open(LOG_TUNNEL, "r", encoding="utf-8", errors="replace") as f:
-                content = f.read()
+            content = open(LOG_TUNNEL, encoding="utf-8", errors="replace").read()
             m = re.search(r"https://[^\s|<>\"]+trycloudflare\.com", content)
             if m:
                 url = m.group(0).strip().rstrip("|").strip()
@@ -196,43 +202,32 @@ def start_quick_tunnel():
     print()
 
     if not url:
-        print(f"  ✗  Timed out — cloudflared may still be starting.")
-        print(f"  Open this file and search for 'trycloudflare.com':")
-        print(f"  {LOG_TUNNEL}")
+        print(f"  ✗  No URL in log after 60s — check: {LOG_TUNNEL}")
         return None
 
-    print(f"\n  ✓  URL found: {url}")
+    print(f"  ✓  URL: {url}")
 
-    # trycloudflare.com uses wildcard DNS — *.trycloudflare.com always resolves
-    # immediately to Cloudflare's IPs.  What takes time (5-30s) is the edge
-    # routing for this specific subdomain.  So we must check HTTP reachability:
-    #   502 Bad Gateway  = Cloudflare edge reached but tunnel not ready yet → wait
-    #   any other status = tunnel is routing correctly (Flask is responding)    → ready
-    #   network error    = wait
-
-    print(f"  Waiting for tunnel to be ready", end="", flush=True)
-    ready = False
-    for _ in range(60):
+    # Step 2: wait for "Registered tunnel connection" — cloudflared logs this
+    # line only once the edge has fully established the tunnel.  This is more
+    # reliable than HTTP probing because it comes from cloudflared itself.
+    print(f"  Waiting for tunnel connection", end="", flush=True)
+    connected = False
+    for _ in range(45):
         print(".", end="", flush=True)
-        try:
-            urllib.request.urlopen(url, timeout=5)
-            ready = True        # 200 OK
-            break
-        except urllib.error.HTTPError as e:
-            if e.code != 502:
-                ready = True    # Flask returned something (404, 500…) = tunnel works
-                break
-            # 502 = edge can't reach cloudflared yet, keep waiting
-        except Exception:
-            pass                # network/SSL error, keep waiting
         time.sleep(1)
+        try:
+            content = open(LOG_TUNNEL, encoding="utf-8", errors="replace").read()
+            if "Registered tunnel connection" in content:
+                connected = True
+                break
+        except OSError:
+            pass
     print()
 
-    if ready:
-        print(f"  ✓  Tunnel is live!")
+    if connected:
+        print(f"  ✓  Tunnel is live and connected!")
     else:
-        print(f"  ⚠  Tunnel still not responding after 60s.")
-        print(f"  Try reloading the browser tab in a few seconds.")
+        print(f"  ⚠  Could not confirm connection — tunnel may still work, try the URL.")
 
     print(f"  (URL changes on reboot — find the new URL in: cloudflared-quick.log)")
     return url
