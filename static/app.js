@@ -24,16 +24,19 @@ function getDA() {
   return parseFloat(el.textContent) || 0;
 }
 
-function updateDensityAltitude() {
-  const elev_m = parseFloat(document.getElementById('elevation_m')?.value) || 0;
-  const temp_c = parseFloat(document.getElementById('temperature_c')?.value) || 20;
+function _calcAndSetDA() {
+  // Updates the DA display label only — does NOT trigger a simulation.
+  const elev_m  = parseFloat(document.getElementById('elevation_m')?.value)    || 0;
+  const temp_c  = parseFloat(document.getElementById('temperature_c')?.value)  || 20;
   const elev_ft = elev_m * 3.28084;
-  // ISA temperature at this pressure altitude
-  const isa_c = 15 - 1.98 * (elev_ft / 1000);
-  // Density altitude (ft)
-  const da_ft = Math.round(elev_ft + 120 * (temp_c - isa_c));
+  const isa_c   = 15 - 1.98 * (elev_ft / 1000);
+  const da_ft   = Math.round(elev_ft + 120 * (temp_c - isa_c));
   const el = document.getElementById('da-display');
   if (el) el.textContent = da_ft.toLocaleString() + ' ft';
+}
+
+function updateDensityAltitude() {
+  _calcAndSetDA();
   runSimulation();
 }
 
@@ -482,6 +485,7 @@ async function runSimulation() {
       return;
     }
     updateResults(data);
+    autosaveLast();   // persist current inputs so they survive page reload
   } catch (e) {
     console.error('[simulate] fetch error:', e);
     errBox.textContent = 'Network error: ' + e.message;
@@ -896,7 +900,84 @@ async function applyChronoVelocity() {
 }
 
 /* ── Saved loads ─────────────────────────────────────────────────────────── */
-const SAVES_KEY = 'blSavedLoads';
+const SAVES_KEY      = 'blSavedLoads';
+const LAST_STATE_KEY = 'blLastState';   // autosaved after every simulation
+
+function autosaveLast() {
+  const state = {
+    cartridge_id:     document.getElementById('cartridge').value,
+    bullet_mfg:       document.getElementById('bullet_mfg')?.value      || '',
+    bullet_series:    document.getElementById('bullet_series')?.value   || '',
+    bullet_id:        document.getElementById('bullet_select')?.value   || '',
+    bullet_weight:    document.getElementById('bullet_weight').value,
+    powder_id:        document.getElementById('powder').value,
+    charge_weight:    document.getElementById('charge_weight').value,
+    barrel_length:    document.getElementById('barrel_length').value,
+    twist_rate_in:    document.getElementById('twist_rate_in').value    || null,
+    coal:             document.getElementById('coal').value,
+    rifle_max_oal:    document.getElementById('rifle_max_oal').value    || null,
+    case_capacity_gr: document.getElementById('case_capacity_gr').value || null,
+    velocity_sd:      document.getElementById('velocity_sd').value      || null,
+    analysis_range_m: document.getElementById('analysis_range_m').value || 100,
+    temperature_c:    document.getElementById('temperature_c')?.value   || '20',
+    elevation_m:      document.getElementById('elevation_m')?.value     || '0',
+  };
+  localStorage.setItem(LAST_STATE_KEY, JSON.stringify(state));
+}
+
+async function restoreLastState() {
+  const raw = localStorage.getItem(LAST_STATE_KEY);
+  if (!raw) { onCartridgeChange(); return; }
+  let s;
+  try { s = JSON.parse(raw); } catch { onCartridgeChange(); return; }
+
+  // Temperature / elevation first (no async, just update the display label)
+  const tempEl = document.getElementById('temperature_c');
+  const elevEl = document.getElementById('elevation_m');
+  if (tempEl && s.temperature_c) tempEl.value = s.temperature_c;
+  if (elevEl && s.elevation_m)   elevEl.value = s.elevation_m;
+  _calcAndSetDA();
+
+  // Cartridge (triggers async bullet-list fetch)
+  const cartEl = document.getElementById('cartridge');
+  if (s.cartridge_id && cartEl) cartEl.value = s.cartridge_id;
+  await onCartridgeChange();
+
+  // Bullet cascade (synchronous once lists are populated)
+  if (s.bullet_mfg) {
+    document.getElementById('bullet_mfg').value = s.bullet_mfg;
+    onBulletMfgChange();
+  }
+  if (s.bullet_series) {
+    document.getElementById('bullet_series').value = s.bullet_series;
+    onBulletSeriesChange();
+  }
+  if (s.bullet_id) {
+    document.getElementById('bullet_select').value = s.bullet_id;
+    onBulletSelect();
+  }
+
+  // Remaining inputs
+  const set = (id, val) => {
+    if (val !== null && val !== undefined && val !== '') {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    }
+  };
+  set('bullet_weight',    s.bullet_weight);
+  set('powder',           s.powder_id);
+  set('charge_weight',    s.charge_weight);
+  set('barrel_length',    s.barrel_length);
+  set('twist_rate_in',    s.twist_rate_in);
+  set('coal',             s.coal);
+  set('rifle_max_oal',    s.rifle_max_oal);
+  set('case_capacity_gr', s.case_capacity_gr);
+  set('velocity_sd',      s.velocity_sd);
+  set('analysis_range_m', s.analysis_range_m);
+
+  updateJumpDisplay();
+  runSimulation();
+}
 
 function getSaves() {
   try { return JSON.parse(localStorage.getItem(SAVES_KEY) || '[]'); } catch { return []; }
@@ -1245,7 +1326,7 @@ async function calibrateFromGroups() {
 /* ── Init ────────────────────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
   renderSavedList();
-  onCartridgeChange();
+  restoreLastState();   // restores all inputs from last session, falls back to onCartridgeChange()
   updateJumpDisplay();
   updateCalDisplay();
   renderNodeCalBadge();
