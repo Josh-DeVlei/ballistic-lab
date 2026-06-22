@@ -1,7 +1,11 @@
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, session
+from werkzeug.security import generate_password_hash, check_password_hash
 import math
 import os
 import sys
+import sqlite3
+import json
+from datetime import timedelta
 
 # When bundled by PyInstaller, data files live under sys._MEIPASS
 _ROOT = sys._MEIPASS if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
@@ -9,6 +13,48 @@ _ROOT = sys._MEIPASS if getattr(sys, 'frozen', False) else os.path.dirname(os.pa
 app = Flask(__name__,
             template_folder=os.path.join(_ROOT, 'templates'),
             static_folder=os.path.join(_ROOT, 'static'))
+app.config['TEMPLATES_AUTO_RELOAD'] = True
+app.secret_key = os.environ.get('SECRET_KEY', 'dev-secret-change-in-production')
+app.config.update(
+    SESSION_COOKIE_HTTPONLY  = True,
+    SESSION_COOKIE_SAMESITE  = 'Lax',
+    SESSION_COOKIE_SECURE    = bool(os.environ.get('RAILWAY_ENVIRONMENT')),
+    PERMANENT_SESSION_LIFETIME = timedelta(days=30),
+)
+
+# ── Database ─────────────────────────────────────────────────────────────────
+# Railway: mount a Volume at /data and set DB_PATH=/data/ballistic_lab.db
+# Local:   DB sits next to app.py
+_DB_PATH = os.environ.get('DB_PATH') or os.path.join(
+    '/data' if os.path.isdir('/data') else _ROOT,
+    'ballistic_lab.db'
+)
+
+def _db():
+    c = sqlite3.connect(_DB_PATH)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA journal_mode=WAL")
+    return c
+
+def _init_db():
+    with _db() as c:
+        c.executescript('''
+            CREATE TABLE IF NOT EXISTS users (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                email         TEXT    UNIQUE NOT NULL,
+                password_hash TEXT    NOT NULL,
+                created_at    TEXT    DEFAULT (datetime('now'))
+            );
+            CREATE TABLE IF NOT EXISTS user_data (
+                user_id       INTEGER PRIMARY KEY REFERENCES users(id),
+                saves         TEXT    DEFAULT '[]',
+                last_state    TEXT    DEFAULT '{}',
+                node_cal_rows TEXT    DEFAULT '[]',
+                updated_at    TEXT    DEFAULT (datetime('now'))
+            );
+        ''')
+
+_init_db()
 
 # ── Physical constants ──────────────────────────────────────────────────────
 GAMMA          = 1.28
@@ -544,74 +590,77 @@ POWDERS = [
     # Somchem (extruded)     ≈ 0.0015 (heat-sensitive per manufacturer notes)
     # Somchem (ball)         ≈ 0.0018
     # RL26 is specifically temp-insensitive ≈ 0.0005
+    # bulk_density: g/cm³ — used for case fill % calculation
+    # Sources: Lee Precision VMD measurements, Vihtavuori/Somchem published specs
+    # Ball powders: ~0.99–1.06 g/cm³; extruded/stick: ~0.82–0.93 g/cm³
     # Very fast rifle
-    {"id":"n130",       "name":"N130",         "mfg":"Vihtavuori", "burn_rate_index":76, "energy":3.72, "pressure_exp":0.82, "temp_coeff":0.0008},
-    {"id":"h4198",      "name":"H4198",        "mfg":"Hodgdon",    "burn_rate_index":72, "energy":3.75, "pressure_exp":0.82, "temp_coeff":0.0015},
-    {"id":"imr4198",    "name":"IMR 4198",     "mfg":"IMR",        "burn_rate_index":70, "energy":3.74, "pressure_exp":0.82, "temp_coeff":0.0013},
-    {"id":"s321",       "name":"S321",         "mfg":"Somchem",    "burn_rate_index":71, "energy":3.75, "pressure_exp":0.82, "temp_coeff":0.0018},  # ball; ≈ AA2230/H4198
-    {"id":"s265",       "name":"S265",         "mfg":"Somchem",    "burn_rate_index":70, "energy":3.74, "pressure_exp":0.82, "temp_coeff":0.0015},  # extruded; ≈ H4198/H4227
-    {"id":"rl7",        "name":"Reloder 7",    "mfg":"Alliant",    "burn_rate_index":68, "energy":3.73, "pressure_exp":0.81, "temp_coeff":0.0013},
-    {"id":"n133",       "name":"N133",         "mfg":"Vihtavuori", "burn_rate_index":71, "energy":3.73, "pressure_exp":0.82, "temp_coeff":0.0008},
+    {"id":"n130",       "name":"N130",         "mfg":"Vihtavuori", "burn_rate_index":76, "energy":3.72, "pressure_exp":0.82, "temp_coeff":0.0008, "bulk_density":0.820},  # extruded short tube; very fluffy
+    {"id":"h4198",      "name":"H4198",        "mfg":"Hodgdon",    "burn_rate_index":72, "energy":3.75, "pressure_exp":0.82, "temp_coeff":0.0015, "bulk_density":0.887},
+    {"id":"imr4198",    "name":"IMR 4198",     "mfg":"IMR",        "burn_rate_index":70, "energy":3.74, "pressure_exp":0.82, "temp_coeff":0.0013, "bulk_density":0.885},
+    {"id":"s321",       "name":"S321",         "mfg":"Somchem",    "burn_rate_index":71, "energy":3.75, "pressure_exp":0.82, "temp_coeff":0.0018, "bulk_density":0.990},  # ball; ≈ AA2230/H4198
+    {"id":"s265",       "name":"S265",         "mfg":"Somchem",    "burn_rate_index":70, "energy":3.74, "pressure_exp":0.82, "temp_coeff":0.0015, "bulk_density":0.885},  # extruded; ≈ H4198/H4227
+    {"id":"rl7",        "name":"Reloder 7",    "mfg":"Alliant",    "burn_rate_index":68, "energy":3.73, "pressure_exp":0.81, "temp_coeff":0.0013, "bulk_density":0.885},
+    {"id":"n133",       "name":"N133",         "mfg":"Vihtavuori", "burn_rate_index":71, "energy":3.73, "pressure_exp":0.82, "temp_coeff":0.0008, "bulk_density":0.841},  # Lee VMD 0.0770
     # Fast rifle
-    {"id":"h322",       "name":"H322",         "mfg":"Hodgdon",    "burn_rate_index":65, "energy":3.75, "pressure_exp":0.80, "temp_coeff":0.0005},
-    {"id":"imr3031",    "name":"IMR 3031",     "mfg":"IMR",        "burn_rate_index":63, "energy":3.76, "pressure_exp":0.80, "temp_coeff":0.0013},
-    {"id":"s335",       "name":"S335",         "mfg":"Somchem",    "burn_rate_index":63, "energy":3.76, "pressure_exp":0.80, "temp_coeff":0.0015},  # extruded; ≈ IMR 3031
-    {"id":"rl10x",      "name":"Reloder 10X",  "mfg":"Alliant",    "burn_rate_index":64, "energy":3.75, "pressure_exp":0.80, "temp_coeff":0.0013},
-    {"id":"n135",       "name":"N135",         "mfg":"Vihtavuori", "burn_rate_index":66, "energy":3.75, "pressure_exp":0.80, "temp_coeff":0.0008},
-    {"id":"blc2",       "name":"BL-C(2)",      "mfg":"Hodgdon",    "burn_rate_index":62, "energy":3.77, "pressure_exp":0.80, "temp_coeff":0.0018},
-    {"id":"cfe223",     "name":"CFE 223",      "mfg":"Hodgdon",    "burn_rate_index":61, "energy":3.78, "pressure_exp":0.79, "temp_coeff":0.0005},
+    {"id":"h322",       "name":"H322",         "mfg":"Hodgdon",    "burn_rate_index":65, "energy":3.75, "pressure_exp":0.80, "temp_coeff":0.0005, "bulk_density":0.887},
+    {"id":"imr3031",    "name":"IMR 3031",     "mfg":"IMR",        "burn_rate_index":63, "energy":3.76, "pressure_exp":0.80, "temp_coeff":0.0013, "bulk_density":0.891},
+    {"id":"s335",       "name":"S335",         "mfg":"Somchem",    "burn_rate_index":63, "energy":3.76, "pressure_exp":0.80, "temp_coeff":0.0015, "bulk_density":0.891},  # extruded; ≈ IMR 3031
+    {"id":"rl10x",      "name":"Reloder 10X",  "mfg":"Alliant",    "burn_rate_index":64, "energy":3.75, "pressure_exp":0.80, "temp_coeff":0.0013, "bulk_density":0.887},
+    {"id":"n135",       "name":"N135",         "mfg":"Vihtavuori", "burn_rate_index":66, "energy":3.75, "pressure_exp":0.80, "temp_coeff":0.0008, "bulk_density":0.878},
+    {"id":"blc2",       "name":"BL-C(2)",      "mfg":"Hodgdon",    "burn_rate_index":62, "energy":3.77, "pressure_exp":0.80, "temp_coeff":0.0018, "bulk_density":1.050},  # ball
+    {"id":"cfe223",     "name":"CFE 223",      "mfg":"Hodgdon",    "burn_rate_index":61, "energy":3.78, "pressure_exp":0.79, "temp_coeff":0.0005, "bulk_density":1.020},  # ball
     # Medium-fast rifle
-    {"id":"imr4895",    "name":"IMR 4895",     "mfg":"IMR",        "burn_rate_index":57, "energy":3.79, "pressure_exp":0.79, "temp_coeff":0.0013},
-    {"id":"h4895",      "name":"H4895",        "mfg":"Hodgdon",    "burn_rate_index":56, "energy":3.79, "pressure_exp":0.79, "temp_coeff":0.0005},
-    {"id":"s341",       "name":"S341",         "mfg":"Somchem",    "burn_rate_index":57, "energy":3.79, "pressure_exp":0.79, "temp_coeff":0.0018},  # ball; ≈ IMR 4895 / W748
-    {"id":"varget",     "name":"Varget",       "mfg":"Hodgdon",    "burn_rate_index":54, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0005},
-    {"id":"rl15",       "name":"Reloder 15",   "mfg":"Alliant",    "burn_rate_index":53, "energy":3.80, "pressure_exp":0.78, "temp_coeff":0.0013},
-    {"id":"imr4064",    "name":"IMR 4064",     "mfg":"IMR",        "burn_rate_index":55, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0013},
-    {"id":"n140",       "name":"N140",         "mfg":"Vihtavuori", "burn_rate_index":54, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0008},
-    {"id":"superform",  "name":"Superformance","mfg":"Hodgdon",    "burn_rate_index":52, "energy":3.85, "pressure_exp":0.78, "temp_coeff":0.0005},
-    {"id":"ramshot_big","name":"Big Game",     "mfg":"Ramshot",    "burn_rate_index":53, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0015},
+    {"id":"imr4895",    "name":"IMR 4895",     "mfg":"IMR",        "burn_rate_index":57, "energy":3.79, "pressure_exp":0.79, "temp_coeff":0.0013, "bulk_density":0.890},
+    {"id":"h4895",      "name":"H4895",        "mfg":"Hodgdon",    "burn_rate_index":56, "energy":3.79, "pressure_exp":0.79, "temp_coeff":0.0005, "bulk_density":0.893},
+    {"id":"s341",       "name":"S341",         "mfg":"Somchem",    "burn_rate_index":57, "energy":3.79, "pressure_exp":0.79, "temp_coeff":0.0018, "bulk_density":0.990},  # ball; Somchem spec 990 g/dm³
+    {"id":"varget",     "name":"Varget",       "mfg":"Hodgdon",    "burn_rate_index":54, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0005, "bulk_density":0.886},  # Lee VMD 0.0731
+    {"id":"rl15",       "name":"Reloder 15",   "mfg":"Alliant",    "burn_rate_index":53, "energy":3.80, "pressure_exp":0.78, "temp_coeff":0.0013, "bulk_density":0.880},
+    {"id":"imr4064",    "name":"IMR 4064",     "mfg":"IMR",        "burn_rate_index":55, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0013, "bulk_density":0.888},
+    {"id":"n140",       "name":"N140",         "mfg":"Vihtavuori", "burn_rate_index":54, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0008, "bulk_density":0.884},  # Lee VMD 0.0733
+    {"id":"superform",  "name":"Superformance","mfg":"Hodgdon",    "burn_rate_index":52, "energy":3.85, "pressure_exp":0.78, "temp_coeff":0.0005, "bulk_density":1.020},  # ball blend
+    {"id":"ramshot_big","name":"Big Game",     "mfg":"Ramshot",    "burn_rate_index":53, "energy":3.80, "pressure_exp":0.79, "temp_coeff":0.0015, "bulk_density":1.040},  # ball
     # Medium rifle
-    {"id":"imr4320",    "name":"IMR 4320",     "mfg":"IMR",        "burn_rate_index":50, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0013},
-    {"id":"s355",       "name":"S355",         "mfg":"Somchem",    "burn_rate_index":50, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0015},  # extruded; between S341 and S365
-    {"id":"h380",       "name":"H380",         "mfg":"Hodgdon",    "burn_rate_index":49, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0018},
-    {"id":"n150",       "name":"N150",         "mfg":"Vihtavuori", "burn_rate_index":48, "energy":3.82, "pressure_exp":0.78, "temp_coeff":0.0008},
-    {"id":"rl17",       "name":"Reloder 17",   "mfg":"Alliant",    "burn_rate_index":47, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0013},
-    {"id":"s361",       "name":"S361",         "mfg":"Somchem",    "burn_rate_index":45, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0018},  # ball; between S355 and S365
-    {"id":"imr4166",    "name":"IMR 4166",     "mfg":"IMR",        "burn_rate_index":46, "energy":3.82, "pressure_exp":0.77, "temp_coeff":0.0013},
-    {"id":"norma202",   "name":"Norma 202",    "mfg":"Norma",      "burn_rate_index":48, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0015},
+    {"id":"imr4320",    "name":"IMR 4320",     "mfg":"IMR",        "burn_rate_index":50, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0013, "bulk_density":0.875},
+    {"id":"s355",       "name":"S355",         "mfg":"Somchem",    "burn_rate_index":50, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0015, "bulk_density":0.885},  # extruded; between S341 and S365
+    {"id":"h380",       "name":"H380",         "mfg":"Hodgdon",    "burn_rate_index":49, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0018, "bulk_density":1.020},  # ball
+    {"id":"n150",       "name":"N150",         "mfg":"Vihtavuori", "burn_rate_index":48, "energy":3.82, "pressure_exp":0.78, "temp_coeff":0.0008, "bulk_density":0.869},  # Lee VMD 0.0746
+    {"id":"rl17",       "name":"Reloder 17",   "mfg":"Alliant",    "burn_rate_index":47, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0013, "bulk_density":0.875},
+    {"id":"s361",       "name":"S361",         "mfg":"Somchem",    "burn_rate_index":45, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0018, "bulk_density":0.990},  # ball; similar class to S341
+    {"id":"imr4166",    "name":"IMR 4166",     "mfg":"IMR",        "burn_rate_index":46, "energy":3.82, "pressure_exp":0.77, "temp_coeff":0.0013, "bulk_density":0.900},  # Enduron short-cut; packs tighter
+    {"id":"norma202",   "name":"Norma 202",    "mfg":"Norma",      "burn_rate_index":48, "energy":3.81, "pressure_exp":0.78, "temp_coeff":0.0015, "bulk_density":0.882},
     # Medium-slow rifle
-    {"id":"imr4350",    "name":"IMR 4350",     "mfg":"IMR",        "burn_rate_index":42, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0013},
-    {"id":"h4350",      "name":"H4350",        "mfg":"Hodgdon",    "burn_rate_index":41, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0005},
-    {"id":"s365",       "name":"S365",         "mfg":"Somchem",    "burn_rate_index":41, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0015},  # extruded; ≈ H4350 (nearly identical burn rate)
-    {"id":"rl19",       "name":"Reloder 19",   "mfg":"Alliant",    "burn_rate_index":40, "energy":3.84, "pressure_exp":0.77, "temp_coeff":0.0013},
-    {"id":"imr4451",    "name":"IMR 4451",     "mfg":"IMR",        "burn_rate_index":39, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0013},
-    {"id":"n160",       "name":"N160",         "mfg":"Vihtavuori", "burn_rate_index":38, "energy":3.84, "pressure_exp":0.76, "temp_coeff":0.0008},
-    {"id":"n560",       "name":"N560",         "mfg":"Vihtavuori", "burn_rate_index":37, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0008},
-    {"id":"norma203b",  "name":"Norma 203B",   "mfg":"Norma",      "burn_rate_index":40, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0015},
-    {"id":"ramshot_hun","name":"Hunter",       "mfg":"Ramshot",    "burn_rate_index":42, "energy":3.82, "pressure_exp":0.77, "temp_coeff":0.0015},
+    {"id":"imr4350",    "name":"IMR 4350",     "mfg":"IMR",        "burn_rate_index":42, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0013, "bulk_density":0.858},  # long kernels, less dense than H4350
+    {"id":"h4350",      "name":"H4350",        "mfg":"Hodgdon",    "burn_rate_index":41, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0005, "bulk_density":0.894},  # Lee VMD 0.0725
+    {"id":"s365",       "name":"S365",         "mfg":"Somchem",    "burn_rate_index":41, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0015, "bulk_density":0.915},  # Somchem spec 915 g/dm³
+    {"id":"rl19",       "name":"Reloder 19",   "mfg":"Alliant",    "burn_rate_index":40, "energy":3.84, "pressure_exp":0.77, "temp_coeff":0.0013, "bulk_density":0.872},
+    {"id":"imr4451",    "name":"IMR 4451",     "mfg":"IMR",        "burn_rate_index":39, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0013, "bulk_density":0.895},  # Enduron short-cut
+    {"id":"n160",       "name":"N160",         "mfg":"Vihtavuori", "burn_rate_index":38, "energy":3.84, "pressure_exp":0.76, "temp_coeff":0.0008, "bulk_density":0.883},  # Lee VMD 0.0734
+    {"id":"n560",       "name":"N560",         "mfg":"Vihtavuori", "burn_rate_index":37, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0008, "bulk_density":0.875},
+    {"id":"norma203b",  "name":"Norma 203B",   "mfg":"Norma",      "burn_rate_index":40, "energy":3.83, "pressure_exp":0.77, "temp_coeff":0.0015, "bulk_density":0.875},
+    {"id":"ramshot_hun","name":"Hunter",       "mfg":"Ramshot",    "burn_rate_index":42, "energy":3.82, "pressure_exp":0.77, "temp_coeff":0.0015, "bulk_density":1.040},  # ball
     # Slow rifle
-    {"id":"imr4831",    "name":"IMR 4831",     "mfg":"IMR",        "burn_rate_index":35, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0013},
-    {"id":"h4831",      "name":"H4831",        "mfg":"Hodgdon",    "burn_rate_index":34, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0005},
-    {"id":"h4831sc",    "name":"H4831SC",      "mfg":"Hodgdon",    "burn_rate_index":34, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0005},
-    {"id":"s385",       "name":"S385",         "mfg":"Somchem",    "burn_rate_index":34, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0015},  # extruded; ≈ Norma MRP — large magnum cartridges
-    {"id":"rl23",       "name":"Reloder 23",   "mfg":"Alliant",    "burn_rate_index":33, "energy":3.86, "pressure_exp":0.76, "temp_coeff":0.0013},
-    {"id":"n165",       "name":"N165",         "mfg":"Vihtavuori", "burn_rate_index":32, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0008},
-    {"id":"norma_mrp",  "name":"MRP",          "mfg":"Norma",      "burn_rate_index":34, "energy":3.84, "pressure_exp":0.76, "temp_coeff":0.0015},
-    {"id":"imr7977",    "name":"IMR 7977",     "mfg":"IMR",        "burn_rate_index":28, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0013},
+    {"id":"imr4831",    "name":"IMR 4831",     "mfg":"IMR",        "burn_rate_index":35, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0013, "bulk_density":0.880},
+    {"id":"h4831",      "name":"H4831",        "mfg":"Hodgdon",    "burn_rate_index":34, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0005, "bulk_density":0.894},  # Lee VMD 0.0725
+    {"id":"h4831sc",    "name":"H4831SC",      "mfg":"Hodgdon",    "burn_rate_index":34, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0005, "bulk_density":0.920},  # shorter cut, packs ~3% denser than H4831
+    {"id":"s385",       "name":"S385",         "mfg":"Somchem",    "burn_rate_index":34, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0015, "bulk_density":0.930},  # Somchem spec 930 g/dm³
+    {"id":"rl23",       "name":"Reloder 23",   "mfg":"Alliant",    "burn_rate_index":33, "energy":3.86, "pressure_exp":0.76, "temp_coeff":0.0013, "bulk_density":0.875},
+    {"id":"n165",       "name":"N165",         "mfg":"Vihtavuori", "burn_rate_index":32, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0008, "bulk_density":0.878},
+    {"id":"norma_mrp",  "name":"MRP",          "mfg":"Norma",      "burn_rate_index":34, "energy":3.84, "pressure_exp":0.76, "temp_coeff":0.0015, "bulk_density":0.876},
+    {"id":"imr7977",    "name":"IMR 7977",     "mfg":"IMR",        "burn_rate_index":28, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0013, "bulk_density":0.875},
     # Very slow rifle (magnum)
-    {"id":"h1000",      "name":"H1000",        "mfg":"Hodgdon",    "burn_rate_index":25, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0005},
-    {"id":"retumbo",    "name":"Retumbo",      "mfg":"Hodgdon",    "burn_rate_index":22, "energy":3.89, "pressure_exp":0.75, "temp_coeff":0.0005},
-    {"id":"rl25",       "name":"Reloder 25",   "mfg":"Alliant",    "burn_rate_index":23, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0013},
-    {"id":"rl26",       "name":"Reloder 26",   "mfg":"Alliant",    "burn_rate_index":21, "energy":3.89, "pressure_exp":0.74, "temp_coeff":0.0005},
-    {"id":"rl33",       "name":"Reloder 33",   "mfg":"Alliant",    "burn_rate_index":18, "energy":3.90, "pressure_exp":0.74, "temp_coeff":0.0013},
-    {"id":"n170",       "name":"N170",         "mfg":"Vihtavuori", "burn_rate_index":24, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0008},
-    {"id":"n565",       "name":"N565",         "mfg":"Vihtavuori", "burn_rate_index":22, "energy":4.00, "pressure_exp":0.75, "temp_coeff":0.0005},
-    {"id":"n570",       "name":"N570",         "mfg":"Vihtavuori", "burn_rate_index":20, "energy":3.89, "pressure_exp":0.74, "temp_coeff":0.0008},
-    {"id":"n555",       "name":"N555",         "mfg":"Vihtavuori", "burn_rate_index":36, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0008},
-    {"id":"norma_mrp2", "name":"MRP2",         "mfg":"Norma",      "burn_rate_index":21, "energy":3.88, "pressure_exp":0.74, "temp_coeff":0.0015},
-    {"id":"ramshot_mag","name":"Magnum",       "mfg":"Ramshot",    "burn_rate_index":22, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0015},
-    {"id":"ramshot_lrt","name":"LRT",          "mfg":"Ramshot",    "burn_rate_index":19, "energy":3.89, "pressure_exp":0.74, "temp_coeff":0.0015},
-    {"id":"h50bmg",     "name":"H50BMG",       "mfg":"Hodgdon",    "burn_rate_index":15, "energy":3.90, "pressure_exp":0.74, "temp_coeff":0.0005},
+    {"id":"h1000",      "name":"H1000",        "mfg":"Hodgdon",    "burn_rate_index":25, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0005, "bulk_density":0.909},  # Lee VMD 0.0713
+    {"id":"retumbo",    "name":"Retumbo",      "mfg":"Hodgdon",    "burn_rate_index":22, "energy":3.89, "pressure_exp":0.75, "temp_coeff":0.0005, "bulk_density":0.899},  # Lee VMD 0.0721
+    {"id":"rl25",       "name":"Reloder 25",   "mfg":"Alliant",    "burn_rate_index":23, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0013, "bulk_density":0.872},
+    {"id":"rl26",       "name":"Reloder 26",   "mfg":"Alliant",    "burn_rate_index":21, "energy":3.89, "pressure_exp":0.74, "temp_coeff":0.0005, "bulk_density":0.863},
+    {"id":"rl33",       "name":"Reloder 33",   "mfg":"Alliant",    "burn_rate_index":18, "energy":3.90, "pressure_exp":0.74, "temp_coeff":0.0013, "bulk_density":0.858},
+    {"id":"n170",       "name":"N170",         "mfg":"Vihtavuori", "burn_rate_index":24, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0008, "bulk_density":0.870},
+    {"id":"n565",       "name":"N565",         "mfg":"Vihtavuori", "burn_rate_index":22, "energy":4.00, "pressure_exp":0.75, "temp_coeff":0.0005, "bulk_density":0.960},  # Vihtavuori spec 960 g/L
+    {"id":"n570",       "name":"N570",         "mfg":"Vihtavuori", "burn_rate_index":20, "energy":3.89, "pressure_exp":0.74, "temp_coeff":0.0008, "bulk_density":0.875},
+    {"id":"n555",       "name":"N555",         "mfg":"Vihtavuori", "burn_rate_index":36, "energy":3.85, "pressure_exp":0.76, "temp_coeff":0.0008, "bulk_density":0.875},
+    {"id":"norma_mrp2", "name":"MRP2",         "mfg":"Norma",      "burn_rate_index":21, "energy":3.88, "pressure_exp":0.74, "temp_coeff":0.0015, "bulk_density":0.870},
+    {"id":"ramshot_mag","name":"Magnum",       "mfg":"Ramshot",    "burn_rate_index":22, "energy":3.88, "pressure_exp":0.75, "temp_coeff":0.0015, "bulk_density":1.020},  # ball
+    {"id":"ramshot_lrt","name":"LRT",          "mfg":"Ramshot",    "burn_rate_index":19, "energy":3.89, "pressure_exp":0.74, "temp_coeff":0.0015, "bulk_density":1.000},  # ball
+    {"id":"h50bmg",     "name":"H50BMG",       "mfg":"Hodgdon",    "burn_rate_index":15, "energy":3.90, "pressure_exp":0.74, "temp_coeff":0.0005, "bulk_density":0.882},
 ]
 
 # ── Cartridge database ───────────────────────────────────────────────────────
@@ -884,7 +933,7 @@ def simulate(cartridge_id, bullet_weight_gr, powder_id, charge_weight_gr, barrel
         "pressure_percent":         pct,
         "muzzle_energy_ftlb":       round(me_ftlb, 0),
         "powder_burned_pct":        round(z * 100, 1),
-        "case_fill_pct":            round(charge_weight_gr / adj_capacity * 100, 1),
+        "case_fill_pct":            round(charge_weight_gr / (pwd.get("bulk_density", 0.92) * adj_capacity) * 100, 1),
         "barrel_time_ms":           round(t * 1000, 3),
         "safety":                   safety,
         "chart_position":           pos_in,
@@ -1254,13 +1303,14 @@ def api_calibrate_combined():
 
         pts = []
         for pt in ladder:
+            row_coal = float(pt["coal"]) if pt.get("coal") else loaded_coal
             r = simulate(
                 cartridge_id     = d["cartridge_id"],
                 bullet_weight_gr = float(d["bullet_weight"]),
                 powder_id        = d["powder_id"],
                 charge_weight_gr = float(pt["charge"]),
                 barrel_length_in = barrel_in,
-                loaded_coal      = loaded_coal,
+                loaded_coal      = row_coal,
                 rifle_max_oal    = rifle_max_oal,
                 temperature_f    = temperature_f,
                 case_capacity_gr = case_capacity_gr,
@@ -1289,6 +1339,19 @@ def api_calibrate_combined():
 
         has_fps    = any(p["real_fps"] for p in pts)
         has_groups = any(p["group_mm"] for p in pts)
+
+        # Warn if COAL varies significantly across rows — tight groups may reflect
+        # seating depth sweet spot rather than a barrel vibration node.
+        coal_vals = [float(pt["coal"]) for pt in ladder if pt.get("coal")]
+        coal_warning = None
+        if len(coal_vals) >= 2:
+            spread_thou = round((max(coal_vals) - min(coal_vals)) * 1000)
+            if spread_thou > 15:
+                coal_warning = (
+                    f"COAL varies {spread_thou} thou across rows — tight groups may reflect "
+                    f"seating depth sensitivity, not a barrel node. For a clean node signal, "
+                    f"shoot your charge ladder at a fixed COAL."
+                )
 
         # ── Velocity sensitivity (fps / grain) ──────────────────────────────
         if has_fps:
@@ -1370,6 +1433,7 @@ def api_calibrate_combined():
             "fit_count":        len(t1_fits),
             "has_fps":          has_fps,
             "has_groups":       has_groups,
+            "coal_warning":     coal_warning,
         })
     except (KeyError, ValueError) as e:
         return jsonify({"error": str(e)}), 400
@@ -1523,6 +1587,105 @@ def api_env_calibrate():
         "r_squared":            round(r2, 4),
         "n_points":             n,
     })
+
+
+# ── Auth routes ──────────────────────────────────────────────────────────────
+
+@app.route("/api/auth/register", methods=["POST"])
+def api_auth_register():
+    body     = request.get_json(force=True)
+    email    = (body.get('email') or '').strip().lower()
+    password = body.get('password') or ''
+    if not email or '@' not in email or len(password) < 6:
+        return jsonify({"error": "Valid email and password (min 6 chars) required"}), 400
+    try:
+        db = _db()
+        db.execute("INSERT INTO users (email, password_hash) VALUES (?,?)",
+                   (email, generate_password_hash(password)))
+        db.commit()
+        uid = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()['id']
+        db.execute("INSERT OR IGNORE INTO user_data (user_id) VALUES (?)", (uid,))
+        db.commit()
+        db.close()
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "Email already registered"}), 409
+    session.permanent = True
+    session['uid']   = uid
+    session['email'] = email
+    return jsonify({"ok": True, "email": email})
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def api_auth_login():
+    body     = request.get_json(force=True)
+    email    = (body.get('email') or '').strip().lower()
+    password = body.get('password') or ''
+    db  = _db()
+    row = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    db.close()
+    if not row or not check_password_hash(row['password_hash'], password):
+        return jsonify({"error": "Invalid email or password"}), 401
+    session.permanent = True
+    session['uid']   = row['id']
+    session['email'] = email
+    return jsonify({"ok": True, "email": email})
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def api_auth_logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/auth/me")
+def api_auth_me():
+    uid = session.get('uid')
+    if not uid:
+        return jsonify({"logged_in": False})
+    return jsonify({"logged_in": True, "email": session.get('email', '')})
+
+
+# ── User data sync routes ─────────────────────────────────────────────────────
+
+@app.route("/api/user/data", methods=["GET"])
+def api_user_data_get():
+    uid = session.get('uid')
+    if not uid:
+        return jsonify({"error": "Not logged in"}), 401
+    db  = _db()
+    row = db.execute("SELECT * FROM user_data WHERE user_id=?", (uid,)).fetchone()
+    db.close()
+    if not row:
+        return jsonify({"saves": [], "last_state": {}, "node_cal_rows": []})
+    return jsonify({
+        "saves":         json.loads(row['saves']         or '[]'),
+        "last_state":    json.loads(row['last_state']    or '{}'),
+        "node_cal_rows": json.loads(row['node_cal_rows'] or '[]'),
+    })
+
+
+@app.route("/api/user/data", methods=["POST"])
+def api_user_data_post():
+    uid = session.get('uid')
+    if not uid:
+        return jsonify({"error": "Not logged in"}), 401
+    body = request.get_json(force=True)
+    saves         = json.dumps(body.get('saves',         []))
+    last_state    = json.dumps(body.get('last_state',    {}))
+    node_cal_rows = json.dumps(body.get('node_cal_rows', []))
+    db = _db()
+    row = db.execute("SELECT 1 FROM user_data WHERE user_id=?", (uid,)).fetchone()
+    if row:
+        db.execute(
+            "UPDATE user_data SET saves=?,last_state=?,node_cal_rows=?,updated_at=datetime('now') WHERE user_id=?",
+            (saves, last_state, node_cal_rows, uid))
+    else:
+        db.execute(
+            "INSERT INTO user_data (user_id,saves,last_state,node_cal_rows) VALUES (?,?,?,?)",
+            (uid, saves, last_state, node_cal_rows))
+    db.commit()
+    db.close()
+    return jsonify({"ok": True})
 
 
 if __name__ == "__main__":

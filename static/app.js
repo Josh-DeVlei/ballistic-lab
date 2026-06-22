@@ -4,6 +4,152 @@ let chartV = null;
 let allBullets   = [];
 let lastSimResult = null;
 
+/* ── Auth & server sync ──────────────────────────────────────────────────── */
+let currentUser = null;   // null = not logged in; { email } = logged in
+let _authMode   = 'login';
+let _syncTimer  = null;
+
+function _updateAuthUI() {
+  const loginBtn  = document.getElementById('auth-login-btn');
+  const logoutBtn = document.getElementById('auth-logout-btn');
+  const emailLbl  = document.getElementById('auth-email-lbl');
+  if (currentUser) {
+    loginBtn?.classList.add('d-none');
+    logoutBtn?.classList.remove('d-none');
+    if (emailLbl) { emailLbl.textContent = currentUser.email; emailLbl.classList.remove('d-none'); }
+  } else {
+    loginBtn?.classList.remove('d-none');
+    logoutBtn?.classList.add('d-none');
+    emailLbl?.classList.add('d-none');
+  }
+}
+
+function _setSyncLabel(msg) {
+  const el = document.getElementById('auth-sync-lbl');
+  if (el) el.textContent = msg;
+}
+
+async function checkAuth() {
+  try {
+    const r = await fetch('/api/auth/me');
+    const d = await r.json();
+    if (d.logged_in) {
+      currentUser = { email: d.email };
+      _updateAuthUI();
+      await pullFromServer();
+    }
+  } catch (_) {}
+}
+
+async function pullFromServer() {
+  try {
+    const r = await fetch('/api/user/data');
+    if (!r.ok) return;
+    const d = await r.json();
+    // Named saves — apply immediately
+    if (d.saves && d.saves.length > 0) {
+      localStorage.setItem(SAVES_KEY, JSON.stringify(d.saves));
+      renderSavedList();
+    }
+    // Node cal rows — apply immediately
+    if (d.node_cal_rows && d.node_cal_rows.length > 0) {
+      nodeCalRows = d.node_cal_rows;
+      nodeCalSave();
+      nodeCalRender();
+    }
+    // Last state — persist to localStorage so next load restores all inputs too
+    if (d.last_state && Object.keys(d.last_state).length > 0) {
+      const merged = { ...d.last_state, nodeCalRows: d.node_cal_rows || nodeCalRows };
+      localStorage.setItem(LAST_STATE_KEY, JSON.stringify(merged));
+    }
+    _setSyncLabel('✓ synced');
+  } catch (_) {}
+}
+
+function syncToServer() {
+  if (!currentUser) return;
+  clearTimeout(_syncTimer);
+  _syncTimer = setTimeout(async () => {
+    _setSyncLabel('syncing…');
+    try {
+      const raw = localStorage.getItem(LAST_STATE_KEY);
+      await fetch('/api/user/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          saves:         getSaves(),
+          last_state:    raw ? JSON.parse(raw) : {},
+          node_cal_rows: [...nodeCalRows],
+        }),
+      });
+      _setSyncLabel('✓ saved');
+    } catch (_) {
+      _setSyncLabel('⚠ offline');
+    }
+  }, 800);   // debounce — coalesce rapid saves into one request
+}
+
+function authTab(mode) {
+  _authMode = mode;
+  const login = mode === 'login';
+  document.getElementById('auth-tab-login').className =
+    `btn btn-sm ${login ? 'btn-warning' : 'btn-outline-warning'}`;
+  document.getElementById('auth-tab-reg').className =
+    `btn btn-sm ${login ? 'btn-outline-warning' : 'btn-warning'}`;
+  document.getElementById('auth-pw2-in').classList.toggle('d-none', login);
+  document.getElementById('auth-submit-btn').textContent = login ? 'Sign In' : 'Create Account';
+  document.getElementById('auth-error').classList.add('d-none');
+}
+
+async function authSubmit() {
+  const email = (document.getElementById('auth-email-in')?.value || '').trim();
+  const pw    =  document.getElementById('auth-pw-in')?.value  || '';
+  const pw2   =  document.getElementById('auth-pw2-in')?.value || '';
+  const errEl =  document.getElementById('auth-error');
+  errEl.classList.add('d-none');
+
+  if (_authMode === 'register' && pw !== pw2) {
+    errEl.textContent = 'Passwords do not match.';
+    errEl.classList.remove('d-none');
+    return;
+  }
+
+  const url = _authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pw }),
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      errEl.textContent = d.error || 'Error';
+      errEl.classList.remove('d-none');
+      return;
+    }
+    currentUser = { email: d.email };
+    _updateAuthUI();
+    bootstrap.Modal.getInstance(document.getElementById('authModal'))?.hide();
+    // On register: push local data up first, then confirm
+    // On login: pull server data down (server wins)
+    if (_authMode === 'register') {
+      await syncToServer();  // upload whatever is in localStorage
+    } else {
+      await pullFromServer(); // download saved data from server
+    }
+  } catch (e) {
+    errEl.textContent = 'Network error — check connection.';
+    errEl.classList.remove('d-none');
+  }
+}
+
+async function doLogout() {
+  try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (_) {}
+  currentUser = null;
+  _updateAuthUI();
+  _setSyncLabel('');
+}
+
 /* ── Auto-simulate on any input change (debounced) ────────────────────────── */
 let _autoSimTimer = null;
 function scheduleAutoSim(delay = 450) {
@@ -86,6 +232,56 @@ function ladderRemoveRow(i) {
   ladderRows.splice(i, 1);
   ladderSave();
   ladderRender();
+}
+
+/* ── Node calibration table ───────────────────────────────────────────────── */
+let nodeCalRows = JSON.parse(localStorage.getItem('nodeCalRows') || '[]');
+
+function nodeCalSave() {
+  localStorage.setItem('nodeCalRows', JSON.stringify(nodeCalRows));
+  // Also flush to the full last-state key so server restarts never lose this
+  try {
+    const raw = localStorage.getItem(LAST_STATE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      s.nodeCalRows = [...nodeCalRows];
+      localStorage.setItem(LAST_STATE_KEY, JSON.stringify(s));
+    }
+  } catch (_) {}
+}
+
+const _nodeInput = (val, step, w, i, field) =>
+  `<input type="number" value="${val ?? ''}" step="${step}" placeholder="—"
+    style="width:${w}px;background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:2px 4px"
+    onchange="nodeCalRows[${i}]['${field}']=this.value===''?null:parseFloat(this.value); nodeCalSave()">`;
+
+function nodeCalRender() {
+  const tbody = document.getElementById('node-cal-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  nodeCalRows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td>${_nodeInput(r.charge, 0.1,  62, i, 'charge')}</td>` +
+      `<td>${_nodeInput(r.fps,    1,    68, i, 'fps')}</td>` +
+      `<td>${_nodeInput(r.group,  0.5,  60, i, 'group')}</td>` +
+      `<td>${_nodeInput(r.coal,   0.001,68, i, 'coal')}</td>` +
+      `<td><button class="btn btn-sm btn-delete-load" onclick="nodeCalRemoveRow(${i})">&#x2715;</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function nodeCalAddRow() {
+  const coal = parseFloat(document.getElementById('coal')?.value) || null;
+  nodeCalRows.push({ charge: null, fps: null, group: null, coal });
+  nodeCalSave();
+  nodeCalRender();
+}
+
+function nodeCalRemoveRow(i) {
+  nodeCalRows.splice(i, 1);
+  nodeCalSave();
+  nodeCalRender();
 }
 
 async function runEnvCalibration() {
@@ -921,8 +1117,14 @@ function autosaveLast() {
     analysis_range_m: document.getElementById('analysis_range_m').value || 100,
     temperature_c:    document.getElementById('temperature_c')?.value   || '20',
     elevation_m:      document.getElementById('elevation_m')?.value     || '0',
+    nodeCal:          getNodeCal(),
+    nodeCalRows:      [...nodeCalRows],
+    kCal:             kCal,
+    kCalBasisMv:      kCalBasisMv,
+    kCalTempF:        kCalTempF,
   };
   localStorage.setItem(LAST_STATE_KEY, JSON.stringify(state));
+  syncToServer();   // no-op when not logged in; debounced so rapid saves coalesce
 }
 
 async function restoreLastState() {
@@ -975,14 +1177,38 @@ async function restoreLastState() {
   set('velocity_sd',      s.velocity_sd);
   set('analysis_range_m', s.analysis_range_m);
 
+  // Restore node calibration
+  if (s.nodeCal) {
+    setNodeCal(s.nodeCal);
+  }
+  if (s.nodeCalRows && s.nodeCalRows.length > 0) {
+    nodeCalRows = s.nodeCalRows;
+    nodeCalSave();
+    nodeCalRender();
+  }
+
+  // Restore velocity calibration
+  if (s.kCal && s.kCal !== 1.0 && s.kCalBasisMv > 0) {
+    kCal = s.kCal; kCalBasisMv = s.kCalBasisMv; kCalTempF = s.kCalTempF || 70;
+    localStorage.setItem('kCal',        kCal.toFixed(5));
+    localStorage.setItem('kCalBasisMv', kCalBasisMv);
+    localStorage.setItem('kCalTempF',   kCalTempF);
+  }
+
   updateJumpDisplay();
+  updateCalDisplay();
+  renderNodeCalBadge();
+  updateNodeGroupBadge();
   runSimulation();
 }
 
 function getSaves() {
   try { return JSON.parse(localStorage.getItem(SAVES_KEY) || '[]'); } catch { return []; }
 }
-function putSaves(arr) { localStorage.setItem(SAVES_KEY, JSON.stringify(arr)); }
+function putSaves(arr) {
+  localStorage.setItem(SAVES_KEY, JSON.stringify(arr));
+  syncToServer();
+}
 
 function renderSavedList() {
   const saves = getSaves();
@@ -1069,8 +1295,18 @@ async function loadSaved(id) {
   }
   renderNodeCalBadge();
   updateNodeGroupBadge();
-  const nodeCalEl = document.getElementById('node-cal-input');
-  if (nodeCalEl) nodeCalEl.value = inp.nodeCalInput || '';
+  if (inp.nodeCalRows) {
+    nodeCalRows = inp.nodeCalRows;
+  } else if (inp.nodeCalInput) {
+    // backward compat: parse old text format into rows
+    nodeCalRows = parseCombinedInput(inp.nodeCalInput).map(p => ({
+      charge: p.charge, fps: p.fps || null, group: p.group_mm || null, coal: p.coal || null,
+    }));
+  } else {
+    nodeCalRows = [];
+  }
+  nodeCalSave();
+  nodeCalRender();
 
   runSimulation();
 }
@@ -1114,7 +1350,7 @@ function saveCurrentLoad() {
       kCalBasisMv,
       kCalTempF,
       nodeCal:     getNodeCal(),
-      nodeCalInput: document.getElementById('node-cal-input')?.value || null,
+      nodeCalRows: [...nodeCalRows],
     },
     results: lastSimResult,
   };
@@ -1151,7 +1387,14 @@ function parseCombinedInput(text) {
     if (vals.length < 2) continue;
     const charge = vals[0];
     if (charge < 1 || charge > 250) continue;
-    if (vals.length >= 3) {
+    if (vals.length >= 4) {
+      // 4 columns: charge  fps  group_mm  coal
+      const fps      = vals[1];
+      const group_mm = vals[2];
+      const coal     = vals[3];
+      if (fps >= 200 && fps <= 6000)
+        pts.push({ charge, fps, group_mm, coal });
+    } else if (vals.length >= 3) {
       // 3 columns: charge  fps  group_mm
       const fps      = vals[1];
       const group_mm = vals[2];
@@ -1168,14 +1411,19 @@ function parseCombinedInput(text) {
 }
 
 async function runCombinedCalibration() {
-  const text = (document.getElementById('node-cal-input').value || '').trim();
-  if (!text) return;
-  const pts = parseCombinedInput(text);
+  const statusEl = document.getElementById('node-cal-status');
+  const pts = nodeCalRows
+    .filter(r => r.charge > 0 && (r.fps > 0 || r.group > 0))
+    .map(r => ({
+      charge:   r.charge,
+      fps:      r.fps    > 0 ? r.fps    : undefined,
+      group_mm: r.group  > 0 ? r.group  : undefined,
+      coal:     r.coal        ? r.coal   : undefined,
+    }));
   if (pts.length < 3) {
-    document.getElementById('node-cal-status').textContent = '⚠ Need at least 3 ladder points.';
+    statusEl.textContent = '⚠ Need at least 3 rows with Charge + FPS or Group.';
     return;
   }
-  const statusEl  = document.getElementById('node-cal-status');
   const hasGroups = pts.some(p => p.group_mm !== undefined);
   statusEl.textContent = '⏳ Running simulation for ' + pts.length + ' points…';
 
@@ -1208,6 +1456,7 @@ async function runCombinedCalibration() {
       t1_calibrated: data.t1_calibrated,
       plateau_count: data.fit_count,
       source:        data.has_groups ? 'combined' : 'speed',
+      coal_warning:  data.coal_warning || null,
       ladder:        data.sim_results.map(r => ({
         charge:   r.charge,
         sim_fps:  r.sim_fps,
@@ -1240,6 +1489,12 @@ function renderNodeCalBadge() {
     ? `Fitted from ${cal.plateau_count} point(s) · velocity + group combined · default ${cal.t1_default.toFixed(6)} ms/in`
     : `Fitted from ${cal.plateau_count} plateau point(s) · velocity only · default ${cal.t1_default.toFixed(6)} ms/in`;
 
+  const warnHtml = cal.coal_warning
+    ? `<div style="margin-top:5px;padding:4px 7px;border-radius:4px;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.35);font-size:0.67rem;color:#eab308">
+        ⚠ ${cal.coal_warning}
+       </div>`
+    : '';
+
   el.style.display = 'block';
   el.innerHTML = `
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1250,7 +1505,8 @@ function renderNodeCalBadge() {
     </div>
     <div style="font-size:0.67rem;color:var(--muted);margin-top:3px">
       ${sourceNote}
-    </div>`;
+    </div>
+    ${warnHtml}`;
 }
 
 function resetNodeCal() {
@@ -1327,11 +1583,13 @@ async function calibrateFromGroups() {
 document.addEventListener('DOMContentLoaded', () => {
   renderSavedList();
   restoreLastState();   // restores all inputs from last session, falls back to onCartridgeChange()
+  checkAuth();          // check login session → pull server data if logged in
   updateJumpDisplay();
   updateCalDisplay();
   renderNodeCalBadge();
   updateNodeGroupBadge();
   ladderRender();
+  nodeCalRender();
   showEnvCal();
 
   // Inputs that trigger auto-simulation on change
@@ -1347,4 +1605,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('powder').addEventListener('change', onPowderChange);
   document.getElementById('analysis_range_m').addEventListener('change', () => scheduleAutoSim());
 
+  // Save state whenever the tab is hidden or the page is about to unload
+  // This guarantees data survives even if the user never runs a simulation
+  window.addEventListener('beforeunload', autosaveLast);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') autosaveLast();
+  });
 });

@@ -22,3 +22,8 @@ cloudflared.exe
 # OS
 .DS_Store
 Thumbs.db
+
+# Database (persists locally; Railway uses a Volume)
+*.db
+*.db-wal
+*.db-shm

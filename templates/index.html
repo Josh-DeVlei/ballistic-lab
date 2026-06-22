@@ -5,6 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BallisticLab — Internal Ballistics Simulator</title>
 
+  <!-- Self-healing cache guard: runs before anything else.
+       If any SW cache other than the current version exists, wipe everything
+       and hard-reload so the user always gets fresh HTML + JS. -->
+  <script>
+  (function(){
+    var CURRENT = 'ballistic-lab-v1.4';
+    if (!('caches' in window)) return;
+    caches.keys().then(function(names){
+      var stale = names.filter(function(n){ return n !== CURRENT; });
+      if (!stale.length) return;
+      Promise.all(
+        stale.map(function(n){ return caches.delete(n); }).concat(
+          'serviceWorker' in navigator
+            ? [navigator.serviceWorker.getRegistrations().then(function(rs){
+                return Promise.all(rs.map(function(r){ return r.unregister(); }));
+              })]
+            : []
+        )
+      ).then(function(){ location.reload(true); });
+    });
+  })();
+  </script>
+
   <!-- PWA -->
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#e85d04">
@@ -34,7 +57,21 @@
     <span class="brand-icon">⊕</span> BallisticLab
     <span style="font-size:0.65rem;font-weight:400;letter-spacing:1px;color:var(--muted);margin-left:6px;vertical-align:middle">v1.2</span>
   </span>
-  <span class="text-muted small d-none d-sm-inline">Internal Ballistics Simulator</span>
+  <span class="text-muted small d-none d-sm-inline me-auto">Internal Ballistics Simulator</span>
+
+  <!-- Auth controls (right side of navbar) -->
+  <div class="d-flex align-items-center gap-2 ms-2">
+    <span id="auth-sync-lbl" class="text-muted" style="font-size:0.68rem"></span>
+    <span id="auth-email-lbl" class="text-light d-none"
+          style="font-size:0.7rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+    <button id="auth-logout-btn"
+            class="btn btn-outline-secondary btn-sm py-0 px-2 d-none"
+            style="font-size:0.7rem" onclick="doLogout()">Logout</button>
+    <button id="auth-login-btn"
+            class="btn btn-outline-light btn-sm py-0 px-2"
+            style="font-size:0.7rem"
+            data-bs-toggle="modal" data-bs-target="#authModal">Login</button>
+  </div>
 </nav>
 
 <div class="container-fluid px-3 pt-3">
@@ -488,17 +525,28 @@
               <div id="node-cal-result" style="display:none;background:var(--bg);border:1px solid rgba(34,197,94,0.3);border-radius:5px;padding:7px 10px;margin-bottom:8px"></div>
 
               <div style="font-size:0.75rem;color:var(--text);margin-bottom:6px">
-                Paste your ladder — <strong>2 columns</strong> (charge + fps) or <strong>3 columns</strong> (charge + fps + group&nbsp;mm).
-                Velocity corrects barrel time; group size weights each point — tighter group = stronger node signal.
-                Use whichever data you have; both together gives the best fit.
+                Enter your charge ladder. FPS corrects barrel time; Group weights node confidence — tighter = stronger signal.
+                COAL is optional — only needed if seating depth varied across rows.
               </div>
 
-              <textarea id="node-cal-input" class="form-control mb-2"
-                rows="6" placeholder="charge  fps   group(mm)&#10;53.0   2892    22&#10;53.5   2898    14&#10;54.0   2919     8&#10;54.5   2968    13&#10;55.0   2982    20&#10;&#10;— or 2 columns (fps only) —&#10;53.0  2892&#10;53.5  2898"
-                style="font-size:0.78rem;font-family:monospace;resize:vertical"></textarea>
+              <div style="overflow-x:auto">
+                <table class="table table-sm mb-1" style="font-size:0.72rem;color:var(--text);min-width:360px">
+                  <thead>
+                    <tr>
+                      <th style="color:var(--accent)">Charge (gr)</th>
+                      <th style="color:var(--accent)">FPS</th>
+                      <th style="color:var(--accent)">Group (mm)</th>
+                      <th style="color:var(--accent)">COAL (in)</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="node-cal-tbody"></tbody>
+                </table>
+              </div>
 
-              <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-lock-cal" onclick="runCombinedCalibration()">⟳ Calibrate Nodes</button>
+              <div class="d-flex gap-2 mb-2 align-items-center">
+                <button class="btn btn-save-load" onclick="nodeCalAddRow()">+ Add Row</button>
+                <button class="btn btn-lock-cal flex-grow-1" onclick="runCombinedCalibration()">⟳ Calibrate Nodes</button>
                 <span id="node-cal-status" style="font-size:0.72rem;color:var(--muted)"></span>
               </div>
 
@@ -586,7 +634,7 @@
   window.BULLET_MFG_LIST = {{ bullet_mfgs | tojson }};
 </script>
 <script src="/static/vendor/bootstrap.bundle.min.js"></script>
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=5"></script>
 <script>
   // Register service worker for PWA / offline support
   if ('serviceWorker' in navigator) {
@@ -665,5 +713,43 @@
     }
   })();
 </script>
+
+<!-- ── Auth Modal ─────────────────────────────────────────────────────────── -->
+<div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content border-0" style="background:var(--bg2);color:var(--text)">
+      <div class="modal-header border-0 pb-0">
+        <div class="btn-group flex-fill me-2">
+          <button id="auth-tab-login" type="button"
+                  class="btn btn-sm btn-warning"
+                  onclick="authTab('login')">Login</button>
+          <button id="auth-tab-reg" type="button"
+                  class="btn btn-sm btn-outline-warning"
+                  onclick="authTab('register')">Register</button>
+        </div>
+        <button type="button" class="btn-close btn-close-white"
+                data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-3">
+        <div id="auth-error" class="alert alert-danger d-none py-1 mb-2 small"></div>
+        <input type="email" id="auth-email-in"
+               class="form-control form-control-sm mb-2"
+               placeholder="Email" autocomplete="email">
+        <input type="password" id="auth-pw-in"
+               class="form-control form-control-sm mb-2"
+               placeholder="Password (min 6 chars)" autocomplete="current-password">
+        <input type="password" id="auth-pw2-in"
+               class="form-control form-control-sm mb-2 d-none"
+               placeholder="Confirm password" autocomplete="new-password">
+        <button id="auth-submit-btn"
+                class="btn btn-warning btn-sm w-100 mb-2"
+                onclick="authSubmit()">Sign In</button>
+        <p class="text-muted text-center mb-0" style="font-size:0.7rem">
+          Saved loads &amp; calibration data sync across devices when logged in.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
 </body>
 </html>

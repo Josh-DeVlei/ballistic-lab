@@ -1,6 +1,7 @@
-/* Ballistic Lab — Service Worker v1.2 */
-const CACHE = 'ballistic-lab-v1.2';
-const PRECACHE = ['/', '/static/app.js', '/static/style.css'];
+/* Ballistic Lab — Service Worker v1.4 */
+const CACHE = 'ballistic-lab-v1.4';
+// Never cache HTML — only cache stable versioned static assets
+const PRECACHE = ['/static/app.js?v=5', '/static/style.css'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -19,9 +20,10 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  // Don't cache simulation API calls — they must always be fresh
-  if (url.pathname.startsWith('/api/simulate')) return;
-  // Don't try to cache cross-origin CDN requests
+  // Always fetch fresh: HTML pages, API calls, cross-origin
+  if (e.request.mode === 'navigate') return;
+  if (url.pathname === '/' || url.pathname.endsWith('.html')) return;
+  if (url.pathname.startsWith('/api/')) return;
   if (url.origin !== location.origin) return;
 
   e.respondWith(

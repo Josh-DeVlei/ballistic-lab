@@ -21,7 +21,15 @@ except ImportError:
 _ROOT = sys._MEIPASS if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 os.chdir(_ROOT)
 
-PORT = 5000
+def _find_port(preferred=5000):
+    import socket
+    for port in [preferred] + list(range(5001, 5020)):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex(('127.0.0.1', port)) != 0:
+                return port
+    return preferred
+
+PORT = _find_port(5000)
 
 
 def get_local_ip():
@@ -74,6 +82,16 @@ def stop_app(icon, item):
 
 
 def main():
+    # Write PID file so next launch can cleanly kill this instance
+    import atexit
+    pid_file = os.path.join(_ROOT, 'ballistic_lab.pid')
+    try:
+        with open(pid_file, 'w') as f:
+            f.write(str(os.getpid()))
+    except Exception:
+        pass
+    atexit.register(lambda: os.path.exists(pid_file) and os.remove(pid_file))
+
     # Start Flask server in background
     server_thread = threading.Thread(target=start_flask, daemon=True)
     server_thread.start()
