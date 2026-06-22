@@ -1,7 +1,7 @@
 /* Ballistic Lab — Service Worker v1.4 */
-const CACHE = 'ballistic-lab-v1.4';
+const CACHE = 'ballistic-lab-v1.5';
 // Never cache HTML — only cache stable versioned static assets
-const PRECACHE = ['/static/app.js?v=5', '/static/style.css'];
+const PRECACHE = ['/static/app.js?v=6', '/static/style.css'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

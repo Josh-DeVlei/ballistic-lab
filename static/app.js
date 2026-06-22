@@ -97,8 +97,11 @@ function authTab(mode) {
   document.getElementById('auth-tab-reg').className =
     `btn btn-sm ${login ? 'btn-outline-warning' : 'btn-warning'}`;
   document.getElementById('auth-pw2-in').classList.toggle('d-none', login);
+  document.getElementById('auth-pw2-lbl').classList.toggle('d-none', login);
   document.getElementById('auth-submit-btn').textContent = login ? 'Sign In' : 'Create Account';
   document.getElementById('auth-error').classList.add('d-none');
+  document.getElementById('auth-desc-login').classList.toggle('d-none', !login);
+  document.getElementById('auth-desc-reg').classList.toggle('d-none', login);
 }
 
 async function authSubmit() {

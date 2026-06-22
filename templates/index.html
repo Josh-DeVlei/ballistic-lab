@@ -10,7 +10,7 @@
        and hard-reload so the user always gets fresh HTML + JS. -->
   <script>
   (function(){
-    var CURRENT = 'ballistic-lab-v1.4';
+    var CURRENT = 'ballistic-lab-v1.5';
     if (!('caches' in window)) return;
     caches.keys().then(function(names){
       var stale = names.filter(function(n){ return n !== CURRENT; });
@@ -634,7 +634,7 @@
   window.BULLET_MFG_LIST = {{ bullet_mfgs | tojson }};
 </script>
 <script src="/static/vendor/bootstrap.bundle.min.js"></script>
-<script src="/static/app.js?v=5"></script>
+<script src="/static/app.js?v=6"></script>
 <script>
   // Register service worker for PWA / offline support
   if ('serviceWorker' in navigator) {
@@ -732,15 +732,24 @@
       </div>
       <div class="modal-body pt-3">
         <div id="auth-error" class="alert alert-danger d-none py-1 mb-2 small"></div>
+        <p id="auth-desc-login" class="text-muted mb-2" style="font-size:0.72rem">
+          Sign in with your email and password to load your saved data.
+        </p>
+        <p id="auth-desc-reg" class="text-muted mb-2 d-none" style="font-size:0.72rem">
+          Create a free account. Use any email address and choose a password (min 6 characters). Your saved loads and calibration data will sync across all your devices.
+        </p>
+        <label class="form-label mb-0" style="font-size:0.75rem;color:var(--text)">Email address</label>
         <input type="email" id="auth-email-in"
                class="form-control form-control-sm mb-2"
-               placeholder="Email" autocomplete="email">
+               placeholder="e.g. you@email.com" autocomplete="email">
+        <label class="form-label mb-0" style="font-size:0.75rem;color:var(--text)">Password</label>
         <input type="password" id="auth-pw-in"
                class="form-control form-control-sm mb-2"
-               placeholder="Password (min 6 chars)" autocomplete="current-password">
+               placeholder="Min 6 characters" autocomplete="current-password">
+        <label id="auth-pw2-lbl" class="form-label mb-0 d-none" style="font-size:0.75rem;color:var(--text)">Confirm password</label>
         <input type="password" id="auth-pw2-in"
                class="form-control form-control-sm mb-2 d-none"
-               placeholder="Confirm password" autocomplete="new-password">
+               placeholder="Type password again" autocomplete="new-password">
         <button id="auth-submit-btn"
                 class="btn btn-warning btn-sm w-100 mb-2"
                 onclick="authSubmit()">Sign In</button>
